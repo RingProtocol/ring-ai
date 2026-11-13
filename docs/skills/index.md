@@ -7,6 +7,27 @@ order: 1
 
 Skills are AI-powered capabilities that help you build on Uniswap. Each skill is designed for a specific task and can be invoked directly or contextually.
 
+## Ring Skills
+
+### ring-wallet Plugin
+
+| Skill                                       | Description                                                      | Invocation            |
+| ------------------------------------------- | ---------------------------------------------------------------- | --------------------- |
+| [DApp to Ring Wallet](./dapp-to-ringwallet) | Integrate DApps into Ring Wallet with SDK, CSP, and iframe fixes | `/dapp-to-ringwallet` |
+
+### ring-trading Plugin
+
+| Skill                                       | Description                                                                                                     | Invocation          |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ------------------- |
+| [Swap Integration](./ring-swap-integration) | Integrate Ring Swap via aggregators, the Ring Swap Router, the Ring v2 SDK, or Solidity, with FewFactory checks | `/swap-integration` |
+
+### ring-driver Plugin
+
+| Skill                                         | Description                                                                   | Invocation           |
+| --------------------------------------------- | ----------------------------------------------------------------------------- | -------------------- |
+| [Swap Planner](./ring-swap-planner)           | Check Ring Swap liquidity, estimate the output, and generate a swap deep link | `/swap-planner`      |
+| [Liquidity Planner](./ring-liquidity-planner) | Plan a full-range Ring Swap position and generate a position deep link        | `/liquidity-planner` |
+
 ## Available Skills
 
 ### uniswap-hooks Plugin

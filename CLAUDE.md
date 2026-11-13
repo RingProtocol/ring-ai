@@ -1,5 +1,11 @@
 # CLAUDE.md - Uniswap AI Project Guidelines
 
+## Ring Protocol plugins
+
+Install the Ring marketplace with `/plugin marketplace add RingProtocol/ring-ai`.
+Install `ring-driver@ring-ai` for Ring Swap and liquidity links, `ring-trading@ring-ai` for Ring Swap integrations, or `ring-wallet@ring-ai` for wallet DApps.
+When both ecosystems are installed, use the plugin-qualified Ring command, for example `/ring-driver:swap-planner`.
+
 ## Overview
 
 This is the **uniswap-ai** monorepo providing Uniswap-specific AI tools (skills, plugins, agents) for developers and AI agents integrating the Uniswap ecosystem.

@@ -1,13 +1,13 @@
 {
-  "name": "uniswap-ai",
+  "name": "ring-ai",
   "version": "1.0.0",
   "owner": {
-    "name": "Uniswap Labs",
-    "email": "ai-services@uniswap.org"
+    "name": "Ring Labs",
+    "email": "contact@ring.exchange"
   },
   "metadata": {
-    "description": "Uniswap-specific AI tools (skills, plugins, agents) for external developers and AI agents integrating the Uniswap ecosystem.",
-    "repository": "https://github.com/uniswap/uniswap-ai"
+    "description": "Ring-specific AI tools (skills, plugins, agents) for external developers and AI agents integrating the Ring ecosystem.",
+    "repository": "https://github.com/ringprotocol/ring-ai"
   },
   "plugins": [
     {
@@ -44,6 +44,21 @@
       "name": "uniswap-permissioned-pools",
       "source": "./packages/plugins/uniswap-permissioned-pools",
       "description": "Reference guide, interactive configurator, and guided deployer for setting up a Uniswap v4 Permissioned Pool for a transfer-restricted ERC-20"
+    },
+    {
+      "name": "ring-trading",
+      "source": "./packages/plugins/ring-trading",
+      "description": "Integrate Ring Swap through aggregators, the Ring Swap Router, the Ring v2 SDK, or Solidity, with canonical FewToken validation"
+    },
+    {
+      "name": "ring-driver",
+      "source": "./packages/plugins/ring-driver",
+      "description": "Plan Ring Swap swaps and liquidity positions, check Ring Swap liquidity on-chain, and open them in the Ring app with deep links"
+    },
+    {
+      "name": "ring-wallet",
+      "source": "./packages/plugins/ring-wallet",
+      "description": "Integrate DApps into Ring Wallet using dappsdk.js and iframe-safe settings"
     }
   ]
 }

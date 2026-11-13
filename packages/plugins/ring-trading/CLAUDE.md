@@ -1,0 +1,47 @@
+# CLAUDE.md - ring-trading Plugin
+
+## Overview
+
+This plugin helps developers and AI agents trade against Ring Swap liquidity: through aggregators that already route Ring Swap, through the Ring Swap Router, through the Ring v2 SDK, or from Solidity contracts.
+
+Ring Swap is a Uniswap V2-compatible AMM whose pairs hold FewTokens (1:1 wrappers created by `FewFactory`). Every integration path must apply the canonical FewToken check: `FewFactory.getWrappedToken(IFewWrappedToken(candidate).token()) == candidate`.
+
+## Plugin Components
+
+### Skills (./skills/)
+
+- **swap-integration**: Integration paths, contract addresses, safety rules (canonical FewToken check, permissionless pairs, router path validation, approval spenders), viem and Solidity examples, SDK version pitfalls, aggregator coverage, and troubleshooting.
+
+### Agents (./agents/)
+
+- **swap-integration-expert**: Answers complex Ring Swap integration and debugging questions under the same safety rules.
+
+## File Structure
+
+```text
+ring-trading/
+├── .claude-plugin/
+│   └── plugin.json
+├── agents/
+│   └── swap-integration-expert.md
+├── skills/
+│   └── swap-integration/
+│       └── SKILL.md
+├── project.json
+├── package.json
+├── CLAUDE.md
+└── README.md
+```
+
+## Maintenance Rules
+
+- Contract addresses must match [docs.ring.exchange/contracts/v2/deployments](https://docs.ring.exchange/contracts/v2/deployments) and on-chain reads. Re-verify before changing them.
+- Aggregator coverage claims must carry the date they were checked. Re-run the Ring-only query before updating them.
+- Do not reference APIs, packages, or domains that Ring does not operate. The removed `pay-with-any-token` skill depended on a trading API that Ring does not provide.
+- Bump `.claude-plugin/plugin.json` on every change and update `docs/skills/swap-integration.md` and `docs/plugins/ring-trading.md`.
+
+## Key References
+
+- Ring docs: <https://docs.ring.exchange> and <https://docs.ring.exchange/llms.txt>
+- Ring app: <https://app.ring.exchange>
+- SDK: `@ring-protocol/sdk-core@1.0.0`, `@ring-protocol/v2-sdk@1.0.0`

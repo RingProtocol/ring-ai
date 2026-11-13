@@ -2,8 +2,8 @@
 layout: home
 
 hero:
-  name: Uniswap AI
-  text: AI tools for building on Uniswap
+  name: Ring AI
+  text: AI tools for Ring Protocol and Uniswap
   tagline: Skills, plugins, and agents for the Uniswap ecosystem
   actions:
     - theme: brand
@@ -11,7 +11,7 @@ hero:
       link: /getting-started/
     - theme: alt
       text: View on GitHub
-      link: https://github.com/uniswap/uniswap-ai
+      link: https://github.com/RingProtocol/ring-ai
 
 features:
   - icon: 🪝
@@ -30,6 +30,12 @@ features:
     title: Trading Tools
     details: Automated, asset-agnostic trading tools (DCA, index baskets, copy-trading) that delegate execution to existing Uniswap skills.
 ---
+
+## Ring Protocol plugins
+
+Install the Ring marketplace with `/plugin marketplace add RingProtocol/ring-ai`.
+Install `ring-driver@ring-ai` for Ring Swap and liquidity links, `ring-trading@ring-ai` for Ring Swap integrations, or `ring-wallet@ring-ai` for wallet DApps.
+When both ecosystems are installed, use the plugin-qualified Ring command, for example `/ring-driver:swap-planner`.
 
 ## Quick Installation
 

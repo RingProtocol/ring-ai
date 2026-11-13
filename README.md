@@ -1,6 +1,12 @@
-# uniswap-ai
+# ring-ai
 
-Uniswap-specific AI tools (skills, plugins, agents) for developers and AI agents integrating the Uniswap ecosystem.
+Skills, plugins and agents for Ring Protocol and Uniswap.
+
+## Ring Protocol plugins
+
+Install the Ring marketplace with `/plugin marketplace add RingProtocol/ring-ai`.
+Install `ring-driver@ring-ai` for Ring Swap and liquidity links, `ring-trading@ring-ai` for Ring Swap integrations, or `ring-wallet@ring-ai` for wallet DApps.
+When both ecosystems are installed, use the plugin-qualified Ring command, for example `/ring-driver:swap-planner`.
 
 ## Quick Start
 

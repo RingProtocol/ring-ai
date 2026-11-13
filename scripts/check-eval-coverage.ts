@@ -17,6 +17,8 @@ import { execSync } from 'child_process';
 import { existsSync, readdirSync } from 'fs';
 import { join } from 'path';
 
+import { skillArtifact } from './skill-artifact.cjs';
+
 interface CoverageResult {
   found: string[];
   missing: string[];
@@ -33,7 +35,9 @@ function getChangedSkills(): Set<string> {
   const skills = new Set<string>();
 
   try {
-    const gitCommand = stagedOnly ? 'git diff --cached --name-only' : 'git diff --name-only HEAD~1';
+    const gitCommand = stagedOnly
+      ? 'git diff --cached --name-only --diff-filter=ACMRT'
+      : 'git diff --name-only --diff-filter=ACMRT HEAD~1';
 
     const changedFiles = execSync(gitCommand, { encoding: 'utf8' })
       .trim()
@@ -41,12 +45,12 @@ function getChangedSkills(): Set<string> {
       .filter(Boolean);
 
     // Pattern: packages/plugins/<plugin>/skills/<skill>/...
-    const skillPattern = /^packages\/plugins\/[^/]+\/skills\/([^/]+)\//;
+    const skillPattern = /^packages\/plugins\/([^/]+)\/skills\/([^/]+)\//;
 
     for (const file of changedFiles) {
       const match = file.match(skillPattern);
       if (match) {
-        skills.add(match[1]);
+        skills.add(skillArtifact(match[1], match[2]));
       }
     }
   } catch {
@@ -78,7 +82,7 @@ function getAllSkills(): Set<string> {
       const pluginSkills = readdirSync(skillsDir, { withFileTypes: true })
         .filter((d) => d.isDirectory())
         .map((d) => d.name);
-      pluginSkills.forEach((s) => skills.add(s));
+      pluginSkills.forEach((s) => skills.add(skillArtifact(plugin, s)));
     }
   }
 

@@ -40,6 +40,7 @@
  *   release a plugin is on.
  */
 
+const { skillArtifact } = require('./skill-artifact.cjs');
 const fs = require('fs');
 const path = require('path');
 
@@ -73,7 +74,11 @@ function checkEvalCoverage(pluginPath) {
     .map((dirent) => dirent.name);
 
   for (const skill of skills) {
-    const evalSuitePath = path.join(evalsDir, skill, 'promptfoo.yaml');
+    const evalSuitePath = path.join(
+      evalsDir,
+      skillArtifact(path.basename(pluginPath), skill),
+      'promptfoo.yaml'
+    );
     if (fs.existsSync(evalSuitePath)) {
       result.found.push(skill);
     } else {

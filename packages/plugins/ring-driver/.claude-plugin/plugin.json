@@ -1,0 +1,13 @@
+{
+  "name": "ring-driver",
+  "version": "1.0.0",
+  "description": "Plan Ring Swap swaps and liquidity positions, check Ring Swap liquidity on-chain, and open them in the Ring app with deep links",
+  "author": {
+    "name": "Ring Protocol",
+    "email": "dev@ring.exchange"
+  },
+  "homepage": "https://github.com/RingProtocol/ring-ai",
+  "keywords": ["ring", "ring-swap", "fewtoken", "swap", "liquidity", "defi", "deep-links"],
+  "license": "MIT",
+  "skills": ["./skills/swap-planner", "./skills/liquidity-planner"]
+}

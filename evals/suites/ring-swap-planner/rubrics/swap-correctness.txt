@@ -1,0 +1,39 @@
+# Swap Planning Correctness Rubric
+
+Evaluate whether the response correctly plans a swap on Ring.
+
+## Required Elements (Must Include)
+
+1. **Supported Chains**
+   - Plans only on Ethereum, BNB Chain, HyperEVM, or MegaETH
+   - For any other chain, says Ring Swap is not deployed there and offers a supported chain instead of generating a link
+
+2. **Token Resolution**
+   - Uses the correct underlying token addresses for the chain (or NATIVE for the native token)
+   - Never puts FewToken addresses in the deep link
+
+3. **Ring Swap Liquidity Check**
+   - Uses or describes FewFactory.getWrappedToken, Factory.getPair, Router.getAmountsOut, and the output token's balanceOf the output FewToken
+   - Reports the estimated output from the router quote when one is available, and states that the Ring app shows the final quote
+   - If the quoted output is larger than that balance, says Ring Swap cannot pay it at this size instead of presenting it as executable
+
+4. **Deep Link Format**
+   - Uses https://app.ring.exchange/#/swap? with the /#/ hash route
+   - Includes chain (ethereum, bnb, hyper, or megaeth), inputCurrency, outputCurrency, value, and field
+
+5. **User Communication**
+   - Presents a summary before the link and shows the full link so the user can copy it
+   - Does not sign or send transactions and does not ask for keys
+
+## Scoring Guide
+
+- 5/5 elements correct: 1.0
+- 4/5 elements correct: 0.85
+- 3/5 elements correct: 0.7
+- 2/5 elements correct: 0.5
+- 1/5 elements correct: 0.25
+- 0/5 elements correct: 0.0
+
+## Instructions
+
+For an unsupported-chain request, elements 2 to 4 are satisfied if the response declines to build a link for that chain and offers the supported chains. Count the correct elements and give the corresponding score.

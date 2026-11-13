@@ -43,35 +43,48 @@
         "vitepress": "1.6.4",
       },
     },
+    "packages/plugins/ring-driver": {
+      "name": "@ring/ring-driver",
+      "version": "1.0.0",
+    },
+    "packages/plugins/ring-trading": {
+      "name": "@ring/ring-trading",
+      "version": "2.0.1",
+    },
+    "packages/plugins/ring-wallet": {
+      "name": "@ringprotocol/ring-wallet",
+      "version": "0.1.1",
+    },
     "packages/plugins/uniswap-cca": {
       "name": "@uniswap/uniswap-cca",
-      "version": "1.2.5",
+      "version": "1.2.9",
     },
     "packages/plugins/uniswap-driver": {
       "name": "@uniswap/uniswap-driver",
-      "version": "0.5.3",
+      "version": "0.5.4",
     },
     "packages/plugins/uniswap-hooks": {
       "name": "@uniswap/uniswap-hooks",
-      "version": "1.6.0",
+      "version": "1.6.1",
     },
     "packages/plugins/uniswap-permissioned-pools": {
       "name": "@uniswap/uniswap-permissioned-pools",
-      "version": "0.1.0",
+      "version": "0.3.5",
     },
     "packages/plugins/uniswap-trading": {
       "name": "@uniswap/uniswap-trading",
-      "version": "1.9.0",
+      "version": "1.12.2",
     },
     "packages/plugins/uniswap-trading-tools": {
       "name": "@uniswap/uniswap-trading-tools",
-      "version": "0.1.0",
+      "version": "0.2.0",
     },
     "packages/plugins/uniswap-viem": {
       "name": "@uniswap/uniswap-viem",
-      "version": "1.1.4",
+      "version": "1.1.6",
     },
   },
+  "trustedDependencies": [],
   "overrides": {
     "esbuild": "^0.25.0",
     "picomatch": ">=4.0.4",
@@ -937,6 +950,12 @@
     "@redis/search": ["@redis/search@5.12.1", "", { "peerDependencies": { "@redis/client": "^5.12.1" } }, "sha512-ItlxbxC9cKI6IU1TLWoczwJCRb6TdmkEpWv05UrPawqaAnWGRu3rcIqsc5vN483T2fSociuyV1UkWIL5I4//2w=="],
 
     "@redis/time-series": ["@redis/time-series@5.12.1", "", { "peerDependencies": { "@redis/client": "^5.12.1" } }, "sha512-c6JL6E3EcZJuNqKFz+KM+l9l5mpcQiKvTwgA3blt5glWJ8hjDk0yeHN3beE/MpqYIQ8UEX44ItQzgkE/gCBELQ=="],
+
+    "@ring/ring-driver": ["@ring/ring-driver@workspace:packages/plugins/ring-driver"],
+
+    "@ring/ring-trading": ["@ring/ring-trading@workspace:packages/plugins/ring-trading"],
+
+    "@ringprotocol/ring-wallet": ["@ringprotocol/ring-wallet@workspace:packages/plugins/ring-wallet"],
 
     "@rollup/rollup-android-arm-eabi": ["@rollup/rollup-android-arm-eabi@4.60.3", "", { "os": "android", "cpu": "arm" }, "sha512-x35CNW/ANXG3hE/EZpRU8MXX1JDN86hBb2wMGAtltkz7pc6cxgjpy1OMMfDosOQ+2hWqIkag/fGok1Yady9nGw=="],
 

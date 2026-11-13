@@ -55,9 +55,12 @@ runs:
         # Extract unique skill names from changed paths
         # Pattern: packages/plugins/<plugin>/skills/<skill>/...
         CHANGED_SKILLS=$(echo "$CHANGED_FILES" | \
-          grep -E '^packages/plugins/[^/]+/skills/[^/]+/' | \
-          sed -E 's|^packages/plugins/[^/]+/skills/([^/]+)/.*|\1|' | \
-          sort -u || true)
+          awk -F/ '$1 == "packages" && $2 == "plugins" && $4 == "skills" && NF >= 6 {
+            ring = ($3 == "ring-driver" && ($5 == "swap-planner" || $5 == "liquidity-planner")) ||
+                   ($3 == "ring-trading" && $5 == "swap-integration")
+            print (ring ? "ring-" : "") $5
+          }' | \
+          sort -u)
 
         if [ -z "$CHANGED_SKILLS" ]; then
           echo "No skills changed in this PR."
