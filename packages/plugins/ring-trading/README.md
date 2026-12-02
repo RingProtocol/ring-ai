@@ -2,6 +2,10 @@
 
 Trade against Ring Swap liquidity from apps, scripts, AI agents, and smart contracts.
 
+## FewToken wrapping
+
+Use `/ring-trading:fewtoken-wrap` to plan an ERC-20 wrap or redemption. The bundled `skills/fewtoken-wrap/scripts/plan.py` checks the chain, registered wrapper, balances and allowance before returning unsigned calls.
+
 ## Installation
 
 ```bash
@@ -18,6 +22,7 @@ npx skills add https://github.com/RingProtocol/ring-ai/tree/main/packages/plugin
 | Skill              | Description                                                                                 |
 | ------------------ | ------------------------------------------------------------------------------------------- |
 | `swap-integration` | Integrate Ring Swap through aggregators, the Ring Swap Router, the Ring v2 SDK, or Solidity |
+| `fewtoken-wrap`    | Plan an ERC-20 wrap or redeem a registered FewToken                                         |
 
 ## What It Covers
 

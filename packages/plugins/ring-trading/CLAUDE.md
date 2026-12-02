@@ -1,5 +1,9 @@
 # CLAUDE.md - ring-trading Plugin
 
+## FewToken wrapping
+
+Use `/ring-trading:fewtoken-wrap` to plan an ERC-20 wrap or redemption. The bundled `skills/fewtoken-wrap/scripts/plan.py` checks the chain, registered wrapper, balances and allowance before returning unsigned calls.
+
 ## Overview
 
 This plugin helps developers and AI agents trade against Ring Swap liquidity: through aggregators that already route Ring Swap, through the Ring Swap Router, through the Ring v2 SDK, or from Solidity contracts.
@@ -25,8 +29,10 @@ ring-trading/
 ├── agents/
 │   └── swap-integration-expert.md
 ├── skills/
-│   └── swap-integration/
-│       └── SKILL.md
+│   ├── swap-integration/
+│   └── fewtoken-wrap/
+│       ├── SKILL.md
+│       └── scripts/plan.py
 ├── project.json
 ├── package.json
 ├── CLAUDE.md
@@ -38,7 +44,7 @@ ring-trading/
 - Contract addresses must match [docs.ring.exchange/contracts/v2/deployments](https://docs.ring.exchange/contracts/v2/deployments) and on-chain reads. Re-verify before changing them.
 - Aggregator coverage claims must carry the date they were checked. Re-run the Ring-only query before updating them.
 - Do not reference APIs, packages, or domains that Ring does not operate. The removed `pay-with-any-token` skill depended on a trading API that Ring does not provide.
-- Bump `.claude-plugin/plugin.json` on every change and update `docs/skills/swap-integration.md` and `docs/plugins/ring-trading.md`.
+- Bump `.claude-plugin/plugin.json` on every change and update `docs/skills/ring-swap-integration.md` and `docs/plugins/ring-trading.md`.
 
 ## Key References
 

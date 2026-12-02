@@ -16,6 +16,18 @@
       "options": {
         "command": "node scripts/validate-plugin.cjs packages/plugins/ring-trading"
       }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "python3 packages/plugins/ring-trading/tests/test_plan.py"
+      }
+    },
+    "test-fork": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "python3 packages/plugins/ring-trading/tests/test_fork.py"
+      }
     }
   }
 }

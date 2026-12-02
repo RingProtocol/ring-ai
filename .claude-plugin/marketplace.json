@@ -48,7 +48,7 @@
     {
       "name": "ring-trading",
       "source": "./packages/plugins/ring-trading",
-      "description": "Integrate Ring Swap through aggregators, the Ring Swap Router, the Ring v2 SDK, or Solidity, with canonical FewToken validation"
+      "description": "Integrate Ring Swap with canonical FewToken validation and prepare unsigned FewToken wrapping and redemption calls"
     },
     {
       "name": "ring-driver",

@@ -17,9 +17,10 @@ Skills are AI-powered capabilities that help you build on Uniswap. Each skill is
 
 ### ring-trading Plugin
 
-| Skill                                       | Description                                                                                                     | Invocation          |
-| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ------------------- |
-| [Swap Integration](./ring-swap-integration) | Integrate Ring Swap via aggregators, the Ring Swap Router, the Ring v2 SDK, or Solidity, with FewFactory checks | `/swap-integration` |
+| Skill                                       | Description                                                                                                     | Invocation                    |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| [Swap Integration](./ring-swap-integration) | Integrate Ring Swap via aggregators, the Ring Swap Router, the Ring v2 SDK, or Solidity, with FewFactory checks | `/swap-integration`           |
+| [FewToken Wrap](./fewtoken-wrap)            | Wrap an ERC-20 or redeem a FewToken                                                                             | `/ring-trading:fewtoken-wrap` |
 
 ### ring-driver Plugin
 
