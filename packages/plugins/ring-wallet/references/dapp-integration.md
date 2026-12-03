@@ -134,25 +134,24 @@ The SDK announces Ring Wallet via the standard EIP-6963 event mechanism, so libr
 | `name` | `"Ring Wallet"`             |
 | `rdns` | `"org.testring.ringwallet"` |
 
-To detect Ring Wallet specifically via EIP-6963:
+To inspect discovery without connecting an account, select the **DApp frame** in DevTools and run this probe. It requests fresh announcements after installing the listener. A connector can use the selected EIP-1193 provider even if another provider occupies `window.ethereum`.
 
 ```javascript
-window.addEventListener('eip6963:announceProvider', (event) => {
-  if (event.detail.info.rdns === 'org.testring.ringwallet') {
-    const provider = event.detail.provider;
-    // use provider...
-  }
-});
-window.dispatchEvent(new Event('eip6963:requestProvider'));
-```
-
-To check which provider is assigned to the page (this alone does not establish iframe context):
-
-```javascript
-function isInRingWallet() {
-  return !!(window.ethereum && window.ethereum.isRingWallet);
+function inspectProvider({ detail: { info, provider } }) {
+  console.table({
+    name: info.name,
+    rdns: info.rdns,
+    ringFlag: provider.isRingWallet === true,
+    selectedAsDefault: window.ethereum === provider,
+    embedded: window.self !== window.top,
+  });
 }
+window.addEventListener('eip6963:announceProvider', inspectProvider);
+window.dispatchEvent(new Event('eip6963:requestProvider'));
+window.removeEventListener('eip6963:announceProvider', inspectProvider);
 ```
+
+The fixed Ring SDK announces synchronously in response to this event. In a wallet iframe its provider should be the default. On a standalone page with an existing extension, Ring can announce while the extension remains the default. Match the expected RDNS to the actual SDK build and use wallet selection for user consent. Self-reported metadata cannot authenticate a wallet origin.
 
 ### 2.5 Done
 

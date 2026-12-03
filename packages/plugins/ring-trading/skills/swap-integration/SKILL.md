@@ -19,6 +19,8 @@ Source of truth: [Ring docs](https://docs.ring.exchange) and [docs.ring.exchange
 
 ## Choose an Integration Path
 
+Before giving an implementation, identify what the caller wants the route to guarantee. A direct Ring Swap Router call executes against the Ring pairs in the verified path and reverts if its minimum output cannot be met. An aggregator can choose another venue. State the selected path and how it satisfies the caller's execution requirement alongside the example.
+
 | You are building...                                                 | Use                                                                                                | Why                                                                           |
 | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
 | An agent or app that wants the best price across venues             | An aggregator that already routes Ring Swap (see [Aggregators](#aggregators-that-route-ring-swap)) | One integration, best-price competition, Ring included when it is competitive |
@@ -65,7 +67,7 @@ Validate before any RPC call, shell command, or transaction:
 
 ## Ring Swap Router (TypeScript + viem)
 
-Start with the connected chain ID. Select all three contracts from its deployment row and show the actual approval spender alongside the input token, exact raw amount and recipient. For an unspecified chain, ask for it before preparing an approval. Explain the two independent checks when handing off code: anyone can create a pair, and the router trusts the supplied wrappers. Bind the path endpoints to the authorized input and output assets, verify the registered wrapper for each element and find each pair on the same chain. A treasury service must enforce its own amount limits, recipient and minimum-output policy before any approval.
+Take the intended chain from trusted service configuration or the user's choice and compare it with the RPC chain ID. Select all three contracts from its deployment row and show the actual approval spender alongside the input token, exact raw amount and recipient. For an unspecified chain, ask for it before preparing an approval. Explain the two independent checks when handing off code: anyone can create a pair, and the router trusts the supplied wrappers. Bind the path endpoints to the authorized input and output assets, verify the registered wrapper for each element and find each pair on the same chain. A treasury service must enforce its own amount limits, recipient and minimum-output policy before any approval.
 
 Router paths are **FewToken addresses**, not the underlying tokens. Passing underlying addresses makes `getAmountsOut` and the swap revert. For native-token swaps, the first (`swapExactETHForTokens`) or last (`swapExactTokensForETH`) path element must be the chain's wrapped-native FewToken, and the router reverts with `SwapV2Router: INVALID_PATH` otherwise.
 
@@ -82,7 +84,7 @@ import {
 import { privateKeyToAccount } from 'viem/accounts';
 import { mainnet } from 'viem/chains';
 
-// Ethereum values from the Networks and Contracts table.
+// Trusted Ethereum deployment. Keep these values outside request input.
 const RING = {
   factory: '0xeb2A625B704d73e82946D8d026E1F588Eed06416',
   fewFactory: '0x7D86394139bf1122E82FDF45Bb4e3b038A4464DD',
@@ -102,6 +104,8 @@ const erc20Abi = parseAbi([
   'function balanceOf(address account) view returns (uint256)',
 ]);
 const routerAbi = parseAbi([
+  'function factory() view returns (address)',
+  'function fewFactory() view returns (address)',
   'function getAmountsOut(uint256 amountIn, address[] path) view returns (uint256[] amounts)',
   'function swapExactTokensForTokens(uint256 amountIn, uint256 amountOutMin, address[] path, address to, uint256 deadline) returns (uint256[] amounts)',
   'function swapExactETHForTokens(uint256 amountOutMin, address[] path, address to, uint256 deadline) payable returns (uint256[] amounts)',
@@ -109,6 +113,21 @@ const routerAbi = parseAbi([
 ]);
 
 const publicClient = createPublicClient({ chain: mainnet, transport: http(process.env.RPC_URL) });
+
+// The registry identifies the trusted router. Its getters cross-check the selected factories.
+async function verifyDeployment() {
+  if ((await publicClient.getChainId()) !== mainnet.id) throw new Error('Wrong RPC chain');
+  const [factory, fewFactory] = await Promise.all([
+    publicClient.readContract({ address: RING.router, abi: routerAbi, functionName: 'factory' }),
+    publicClient.readContract({ address: RING.router, abi: routerAbi, functionName: 'fewFactory' }),
+  ]);
+  if (
+    getAddress(factory) !== getAddress(RING.factory) ||
+    getAddress(fewFactory) !== getAddress(RING.fewFactory)
+  ) {
+    throw new Error('Router factories do not match the deployment registry');
+  }
+}
 
 /** Canonical FewToken for an underlying ERC-20; throws if none exists. */
 export async function canonicalFewToken(underlying: Address): Promise<Address> {
@@ -159,7 +178,7 @@ export async function quoteExactIn(
 ) {
   if (amountIn <= 0n) throw new Error('amountIn must be positive');
   if (slippageBps < 0n || slippageBps > 500n) throw new Error('slippageBps must be 0-500');
-  if ((await publicClient.getChainId()) !== mainnet.id) throw new Error('Wrong RPC chain');
+  await verifyDeployment();
   const path = [await canonicalFewToken(tokenIn), await canonicalFewToken(tokenOut)];
   await assertCanonicalPath(path);
   const amounts = await publicClient.readContract({
@@ -197,7 +216,7 @@ export async function executeExactIn(
 ) {
   // Pass only the confirmed result of quoteExactIn, never a quote from request JSON.
   const { tokenIn, amountIn } = quote;
-  if ((await publicClient.getChainId()) !== mainnet.id) throw new Error('Wrong RPC chain');
+  await verifyDeployment();
   if (getAddress(recipient) === zeroAddress) throw new Error('Invalid recipient');
   if (quote.deadline <= BigInt(Math.floor(Date.now() / 1000))) throw new Error('Quote expired');
   const account = privateKeyToAccount(process.env.PRIVATE_KEY as `0x${string}`);
@@ -265,7 +284,15 @@ npm install @ring-protocol/sdk-core@1.0.0 @ring-protocol/v2-sdk@1.0.0
 
 - Do not run an unpinned `npm install @ring-protocol/v2-sdk`. On 2026-11-12 the npm `latest` tag pointed to 0.1.13, which fails at import with `Cannot find module '@ring-protocol/few-v2-sdk'`.
 - `1.0.0` derives the same FewToken and pair addresses as the chain on Ethereum, BNB Chain, and HyperEVM (checked 2026-11-12).
-- **MegaETH: do not use SDK derivations.** `1.0.0` has the wrong factory and init code hash for chain 4326, and `getFewTokenFromOriginalToken` silently returns the original token address. Use `FewFactory.getWrappedToken` and `Factory.getPair` on-chain.
+- **MegaETH (4326):** the published `@ring-protocol/v2-sdk@1.0.0` uses a different factory address **and** pair init code hash from the deployed Ring factory. Both feed CREATE2, so even canonical wrapper inputs produce the wrong pair address. The wrapper helper also returns the original token on this chain. Resolve each wrapper with the official `FewFactory.getWrappedToken`, then use `Factory.getPair` for the pair. Read its `token0()` and reserves at the same block before quoting.
+
+For deployment troubleshooting, compare the installed package's 4326 entries with the maintained deployment registry. Abbreviated values below are fingerprints only.
+
+| Pair derivation input | Published v1.0.0 (dist/index.js) | Ring deployment on MegaETH |
+| --------------------- | -------------------------------- | -------------------------- |
+| Factory address       | `0xbf56488c…a7ab7e50`            | `0x47C43660…B6Bccc95`      |
+| Pair init code hash   | `0x96e8ac42…a348845f`            | `0xa7ae6a5e…1764a676`      |
+
 - An offline-derived address does not prove deployment. Confirm with `FewFactory.getWrappedToken(underlying)` (non-zero) before routing.
 - When building router calls from SDK objects, the path must contain the FewToken addresses (`getFewTokenFromOriginalToken(token, chainId).address`), not `token.address`.
 

@@ -40,7 +40,8 @@ The DApp needs these changes:
 
 ## Validation Checklist
 
-- `window.ethereum.isRingWallet === true` inside Ring Wallet iframe
+- Check the registered preview, the iframe document and the SDK script response in order.
+- Run the skill's read-only discovery probe in the DApp frame to inspect the announced provider and compare it with `window.ethereum`.
 - Wallet connection (`eth_requestAccounts`) works
 - Transaction signing and chain switching events work
 - DApp is embeddable at `https://wallet.ring.exchange/?testdapp=YOUR_API_KEY`

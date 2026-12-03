@@ -79,7 +79,7 @@ Use the templates in `references/chains.md`.
 
 1. `fwA = FewFactory.getWrappedToken(tokenA)`, `fwB = FewFactory.getWrappedToken(tokenB)`. A zero address means Ring Swap cannot hold that token; stop and tell the user.
 2. `pair = Factory.getPair(fwA, fwB)`.
-   - **Pair exists:** read `getReserves()`, `token0()`, and `totalSupply()`.
+   - **Pair exists:** read `getReserves()`, `token0()`, and `totalSupply()` at the same block. If both reserves and supply are zero, check each wrapper’s `balanceOf(pair)` for balances already transferred to the pair. Only an empty pair can use the proposed amounts as its opening ratio. Apply the same opening-price confirmation as for an absent pair. If supply and reserves do not describe a funded pool or an empty one, stop and inspect its balances before sizing a deposit.
    - **No pair:** the first deposit creates the pair and **sets its initial price**. Warn that a deposit at a ratio different from the market price is immediately arbitraged at the depositor's expense, and get explicit confirmation before continuing.
 3. Only describe a pair as a Ring Swap pool if both FewTokens came from step 1. Factory pairs are permissionless and are not listing signals.
 4. Read the underlying held by each FewToken contract: `tokenA.balanceOf(fwA)` and `tokenB.balanceOf(fwB)` (template in `references/chains.md`). A deposit adds to these balances, and every holder of the FewToken withdraws from them. Report them next to the pair's reserves. If a balance is smaller than the pair's reserve of that token, tell the user that withdrawals depend on that shared balance and revert once other holders have withdrawn it.
@@ -92,7 +92,9 @@ With reserves `rA`, `rB` (raw units, mapped through `token0()`):
 
 - Required amount of B for amount A: `amountB = amountA × rB / rA`.
 - Pool share after deposit: `share ≈ amountA / (rA + amountA)`.
-- Pool value: reserves × underlying USD prices from DefiLlama (`https://coins.llama.fi/prices/current/{defillamaKey}:{address}`; keys in `references/chains.md`).
+  Use integer raw units for the matching amount, then apply each underlying token's decimals for display. For example, suppose a pool holds 80 units of A (18 decimals) and 12,000 units of B (6 decimals). A deposit of 2 A needs `(2 × 10^18) × (12,000 × 10^6) / (80 × 10^18) = 300 × 10^6` raw B, or 300 B. The estimated share is `2 / (80 + 2) ≈ 2.44%`. This example assumes proportional deposits, positive reserves and no transfer fees. If a reserve or the deposit amount is unknown, illustrate the calculation separately from the user's pending estimate. If either reserve is zero, an existing pair address alone cannot supply a price.
+
+Pool value: reserves × underlying USD prices from DefiLlama (`https://coins.llama.fi/prices/current/{defillamaKey}:{address}`; keys in `references/chains.md`).
 
 ### Step 6: Estimate Fee Income (Historical, Optional)
 
@@ -132,7 +134,7 @@ Fees offset impermanent loss only if accumulated fees exceed it. Stablecoin pair
 
 When a user requests a range or fee tier, explain the full-range, fixed-fee alternative and how that changes their exposure. Give an impermanent-loss scenario from the table. Ask for a deposit amount if needed, and explain which reserves set the matching deposit and pool share. Historical fee income also needs observed volume. Leave each estimate pending until its inputs are available.
 
-For a new pair, there is no reserve ratio or trading history. The user's proposed deposits set the opening ratio, in human-readable units. Compare it with the market ratio and explain both the immediate arbitrage risk and subsequent full-range impermanent loss. Ask the user to confirm the initial price before generating or opening a creation link.
+For a new pair, there is no reserve ratio or trading history. The user's proposed deposits set the opening ratio, in human-readable units. Compare it with the market ratio and explain both the immediate arbitrage risk and subsequent full-range impermanent loss. Ask the user to confirm the two amounts and their implied initial price before generating or opening a creation link. When they confirm, recheck the factory pair and the ratio. If another depositor created or funded the pool in the meantime, size the deposit from the current reserves. If the proposed amounts or ratio change, confirm the new terms.
 
 ### Step 8: Generate the Deep Link
 
@@ -161,8 +163,8 @@ https://app.ring.exchange/#/positions/create/fewv2?chain={chain}&currencyA={toke
 | Chain                    | Ethereum                                 |
 | Pair                     | ETH / USDC (Ring reference table)        |
 | Factory lookup           | Existing pair: show the returned address |
-| Deposit                  | 1 ETH + ~2,045 USDC (current pool ratio) |
-| Pool share after deposit | ~0.017%                                  |
+| Deposit                  | Show both amounts from the snapshot      |
+| Pool share after deposit | Show deposit / post-deposit reserve      |
 | Swap fee                 | 0.30%, full range                        |
 | Historical fee APR       | ~x% (last 24h, not a forecast)           |
 

@@ -50,7 +50,7 @@ This skill helps you:
 
 ## Safety Rules
 
-1. Accept a FewToken only if `FewFactory.getWrappedToken(underlying)` returns it.
+1. Check the RPC chain and compare the official router’s factory and FewFactory addresses with the deployment registry. Accept a FewToken only if `FewFactory.getWrappedToken(underlying)` returns it.
 2. Validate every hop with `factory.getPair`. Factory pairs are permissionless.
 3. The router trusts the caller's path. A fake wrapper in a user-supplied path can take the caller's approved tokens, so build paths only from `FewFactory` results.
 4. For direct swaps, approve the exact input to the official router for the connected chain. For an aggregator, verify its documented spender and execution target separately. Check the pool address for each reported Ring v2 hop.

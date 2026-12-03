@@ -13,6 +13,8 @@ metadata:
 
 A DApp in Ring Wallet runs in an iframe. Register the DApp, load the provider before the app's wallet connector starts, then verify the deployed page inside the wallet.
 
+For a new installation, confirm the registered URL and the SDK delivery mode first. For an existing integration, start with the first failed step in the test below. Give the team the file or HTTP response to change, the expected result and the check that establishes that the fix worked.
+
 ## Register a test DApp
 
 Send the Ring Wallet team the DApp name, public HTTPS URL and a 256×256 PNG or SVG logo URL. Use the test key (UUID) they issue to preview the registered DApp. The key is for finding the test DApp, not a signer or wallet credential.
@@ -26,7 +28,7 @@ Prefer a self-hosted, version-pinned copy of the official Ring Wallet SDK. Obtai
 | DApp origin   | `<script src="/dappsdk.js"></script>`                             | `'self'`                       |
 | Wallet origin | `<script src="https://wallet.ring.exchange/dappsdk.js"></script>` | `https://wallet.ring.exchange` |
 
-For HTML or Vite, put the tag in `index.html` before the first app bundle. In Next.js use `next/script` with `strategy="beforeInteractive"` in the App Router root layout (`app/layout.tsx`) or the Pages Router custom document (`pages/_document.tsx`). Select the file used by the app. A component effect runs too late for connectors that discover providers during initialization.
+For HTML or Vite, put the tag in `index.html` before the first app bundle. In Next.js use `next/script` with `strategy="beforeInteractive"` in the App Router root layout (`app/layout.tsx`) or the Pages Router custom document (`pages/_document.tsx`). Use the same SDK URL as the plain HTML tag, for example `<Script src="/dappsdk.js" strategy="beforeInteractive" />`. Select the entry point used by each app. After deployment, inspect the actual document and the SDK response in the browser. A component effect runs too late for connectors that discover providers during initialization.
 
 ## Allow the registered page to load in the wallet
 
@@ -48,8 +50,15 @@ Use EIP-6963 discovery to support multiple wallets. Listen for `eip6963:announce
 
 ## Test the deployed DApp
 
-1. Open `https://wallet.ring.exchange/?testdapp=YOUR_API_KEY` and select the registered DApp.
-2. If the iframe is blank, inspect its **document** response, CSP and X-Frame-Options. If the page loads without the provider, inspect the **script** response, script policy, console errors and load order. If an SDK build announces a provider and then throws during startup (for example at `console.dbg`), request a supported build before shipping.
-3. Check the EIP-6963 announcement and the iframe's `window.ethereum`. With a test account, verify the connect prompt, cancellation handling and chain-change events. Open the same DApp directly with an existing wallet extension and confirm the extension remains available.
+Follow the browser's load order so that a working registration or script request is distinguishable from a working connector.
+
+| Observation in the registered preview        | Where to check                                                                                | Evidence to collect                                                                                                                                            |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| DApp missing from the list                   | Open `https://wallet.ring.exchange/?testdapp=YOUR_API_KEY` with the UUID issued for this DApp | Verify the name, public URL and 256×256 logo with the team. A CSP change cannot register an app.                                                               |
+| DApp listed, iframe blank                    | Network panel, final **HTML document** after redirects                                        | The registered page loads under the wallet origin, and each enforced `frame-ancestors` permits it. Inspect CSP and `X-Frame-Options` from both origin and CDN. |
+| Page visible, wallet missing                 | Network panel, **SDK script**, then the DApp frame's console                                  | Verify HTTP 200, JavaScript content, permitted script source and loading before the connector. A 200 HTML fallback cannot initialize the SDK.                  |
+| SDK loaded, connector selects another wallet | Inspect the EIP-6963 announcement from **inside the DApp frame**                              | Check the announced provider and the provider selected by the connector. Verify that the same page opened standalone preserves an existing extension.          |
+
+Use the read-only discovery snippet in the reference before requesting accounts. If a build announces and then throws during startup (for example at `console.dbg`), obtain a supported build and repeat the check. Once the page and provider work, use a test account to check the connect prompt, cancellation handling and chain-change events.
 
 For framework examples see the plugin reference at `references/dapp-integration.md`.

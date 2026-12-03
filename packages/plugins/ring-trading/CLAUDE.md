@@ -41,7 +41,7 @@ ring-trading/
 
 ## Maintenance Rules
 
-- Contract addresses must match [docs.ring.exchange/contracts/v2/deployments](https://docs.ring.exchange/contracts/v2/deployments) and on-chain reads. Re-verify before changing them.
+- Contract addresses must match [docs.ring.exchange/contracts/v2/deployments](https://docs.ring.exchange/contracts/v2/deployments) and on-chain reads. Compare the approved router’s `factory()` and `fewFactory()` with that chain’s registry before a quote or approval.
 - Aggregator coverage claims must carry the date they were checked. Re-run the Ring-only query before updating them.
 - Do not reference APIs, packages, or domains that Ring does not operate. The removed `pay-with-any-token` skill depended on a trading API that Ring does not provide.
 - Bump `.claude-plugin/plugin.json` on every change and update `docs/skills/ring-swap-integration.md` and `docs/plugins/ring-trading.md`.
