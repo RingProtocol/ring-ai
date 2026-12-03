@@ -74,6 +74,8 @@ Handles npm package publishing:
 
 **File:** `evals.yml`
 
+The model job skips automatic evaluations for RingProtocol/ring-ai pull request #6 while it is a draft. Its path check still runs. Manual dispatch retains the normal evaluation behavior.
+
 LLM-based evaluation of AI skills using [Promptfoo](https://github.com/promptfoo/promptfoo):
 
 - Runs on PRs that modify `packages/plugins/**`, `evals/**`, or `evals.yml`
