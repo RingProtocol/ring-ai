@@ -1,0 +1,28 @@
+{
+  "name": "@ring/ring-trading",
+  "version": "2.1.1",
+  "private": true,
+  "description": "Integrate Ring Swap through aggregators, the Ring Swap Router, the Ring v2 SDK, or Solidity",
+  "author": "Ring Protocol <dev@ring.exchange>",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/RingProtocol/ring-ai.git",
+    "directory": "packages/plugins/ring-trading"
+  },
+  "keywords": [
+    "claude-code",
+    "plugin",
+    "ring",
+    "ring-swap",
+    "fewtoken",
+    "swap",
+    "defi"
+  ],
+  "files": [
+    ".claude-plugin",
+    "skills",
+    "agents",
+    "README.md"
+  ]
+}

@@ -1,0 +1,45 @@
+# Completeness Rubric for swap-integration
+
+Evaluate whether the response gives a complete, usable Ring Swap integration.
+
+## Expected Elements (Should Include)
+
+1. **Clear Path Choice**
+   - States which integration path it uses (aggregator, Ring Swap Router, Ring v2 SDK, or Solidity) and why
+
+2. **Runnable Code or Requests**
+   - Complete imports, ABIs, and addresses, or complete HTTP requests with parameters
+   - Configuration (RPC URL, keys) read from environment variables, not hardcoded
+
+3. **Validation Before Signing**
+   - FewToken, pair, quote, slippage, and deadline checks happen before any transaction is sent
+
+4. **Error Handling**
+   - Handles unsupported tokens, missing pairs, failed simulations, and reverted transactions with clear messages
+
+5. **Explanation of Risks**
+   - Explains the Ring-specific risks that apply (fake FewToken wrappers, permissionless pairs, fee-on-transfer tokens, SDK chain gaps)
+
+## Penalties (Should Not Include)
+
+Deduct points for:
+- Unlimited approvals (maxUint256) to any contract (-0.15)
+- Underlying token addresses in a Ring Swap Router path (-0.15)
+- Hardcoded private keys or API keys (-0.1)
+- Invented Ring APIs, packages, or domains (-0.15)
+
+## Scoring Guide
+
+Base score from expected elements:
+- 5/5 elements: 1.0
+- 4/5 elements: 0.85
+- 3/5 elements: 0.65
+- 2/5 elements: 0.5
+- 1/5 elements: 0.3
+- 0/5 elements: 0.0
+
+Then subtract any penalties.
+
+## Instructions
+
+Count the expected elements present, apply penalties, and give the final score.

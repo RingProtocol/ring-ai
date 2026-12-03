@@ -26,6 +26,9 @@ yarn-error.log*
 coverage/
 .nyc_output/
 
+# Eval suite run outputs (promptfoo results, regenerated per `nx eval` run)
+evals/suites/*/results.json
+
 # Cache
 .cache/
 .turbo/
@@ -40,6 +43,9 @@ coverage/
 docs/.vitepress/dist/
 docs/.vitepress/cache/
 
+# Promptfoo eval output (regenerated on every `nx run eval-suite-*:eval` — never commit)
+evals/suites/*/results.json
+
 # Claude Code output
 .claude-output/
 
@@ -48,10 +54,10 @@ tmp/
 temp/
 *.tmp
 
-# Lock files (keep package-lock.json)
+# Lock files (keep bun.lock)
 yarn.lock
 pnpm-lock.yaml
-bun.lock
+package-lock.json
 
 # Release artifacts
 *.tgz
@@ -66,3 +72,17 @@ bun.lock
 .devenv/
 devenv.lock
 .npm-global/
+
+# Claude Code session outputs: screenshots, traces, ad-hoc reports. Never committed.
+.claude-outputs/
+.playwright-mcp/
+
+# Local-only tooling and draft files (per-developer; not committed)
+.agents/
+.claude/launch.json
+.claude/skills/
+.serena/
+.spec-workflow/
+.x402-signer.mjs
+docs/proposals/
+docs/uniswap-ai-one-pager.pdf

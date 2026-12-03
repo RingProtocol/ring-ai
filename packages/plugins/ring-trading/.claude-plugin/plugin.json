@@ -1,0 +1,14 @@
+{
+  "name": "ring-trading",
+  "version": "2.1.1",
+  "description": "Integrate Ring Swap with canonical FewToken validation and prepare unsigned FewToken wrapping and redemption calls",
+  "author": {
+    "name": "Ring Protocol",
+    "email": "dev@ring.exchange"
+  },
+  "homepage": "https://github.com/RingProtocol/ring-ai",
+  "keywords": ["ring", "ring-swap", "fewtoken", "swap", "defi", "router", "viem", "solidity"],
+  "license": "MIT",
+  "skills": ["./skills/swap-integration", "./skills/fewtoken-wrap"],
+  "agents": ["./agents/swap-integration-expert.md"]
+}

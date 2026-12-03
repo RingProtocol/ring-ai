@@ -5,19 +5,32 @@ order: 1
 
 # Plugins Overview
 
-Plugins are the primary distribution mechanism for Ring AI tools. Each plugin is a self-contained package that provides skills and agents for Claude Code.
+Plugins are the primary distribution mechanism for Uniswap AI tools. Each plugin is a self-contained package that provides skills and agents for Claude Code.
+
+## Ring Plugins
+
+| Plugin                         | Description                                           | Skills                          |
+| ------------------------------ | ----------------------------------------------------- | ------------------------------- |
+| [ring-trading](./ring-trading) | Ring Swap integration for apps, agents, and contracts | swap-integration, fewtoken-wrap |
+| [ring-driver](./ring-driver)   | Ring swap and liquidity planning with deep links      | swap-planner, liquidity-planner |
+| [ring-wallet](./ring-wallet)   | DApp integration into Ring Wallet                     | dapp-to-ringwallet              |
 
 ## Available Plugins
 
-| Plugin                         | Description                           | Skills                               |
-| ------------------------------ | ------------------------------------- | ------------------------------------ |
-| [ring-trading](./ring-trading) | Ring swap integration                 | swap-integration, pay-with-any-token |
-| [ring-driver](./ring-driver)   | Swap and liquidity deep link planning | swap-planner, liquidity-planner      |
+| Plugin                                                     | Description                                              | Skills                                                                                  |
+| ---------------------------------------------------------- | -------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| [uniswap-hooks](./uniswap-hooks)                           | Security-first Uniswap v4 hook development               | v4-security-foundations                                                                 |
+| [uniswap-cca](./uniswap-cca)                               | CCA auction configuration and deployment                 | configurator, deployer                                                                  |
+| [uniswap-trading](./uniswap-trading)                       | Uniswap swap integration                                 | swap-integration, pay-with-any-token                                                    |
+| [uniswap-viem](./uniswap-viem)                             | EVM blockchain integration with viem/wagmi               | viem-integration                                                                        |
+| [uniswap-driver](./uniswap-driver)                         | Swap and liquidity deep link planning                    | swap-planner, liquidity-planner                                                         |
+| [uniswap-trading-tools](./uniswap-trading-tools)           | Automated trading tools                                  | dca-bot, index-bot, copy-trade                                                          |
+| [uniswap-permissioned-pools](./uniswap-permissioned-pools) | v4 Permissioned Pools reference, configurator + deployer | permissioned-pools-issuer, permissioned-pools-configurator, permissioned-pools-deployer |
 
 **Installation:**
 
 ```bash
-/plugin marketplace add ringprotocol/ring-ai
+/plugin marketplace add uniswap/uniswap-ai
 ```
 
 ## Plugin Architecture
@@ -46,15 +59,15 @@ The `plugin.json` file defines the plugin:
 
 ```json
 {
-  "name": "ring-trading",
-  "version": "1.0.0",
-  "description": "Ring swap integration",
+  "name": "uniswap-hooks",
+  "version": "1.3.0",
+  "description": "AI-powered assistance for creating Uniswap v4 hooks",
   "author": {
-    "name": "Ring Labs",
-    "email": "ai-services@ring.org"
+    "name": "Uniswap Labs",
+    "email": "ai-services@uniswap.org"
   },
   "license": "MIT",
-  "skills": ["./skills/swap-integration", "./skills/pay-with-any-token"]
+  "skills": ["./skills/v4-security-foundations"]
 }
 ```
 
@@ -70,7 +83,7 @@ name: skill-name
 description: What the skill does
 license: MIT
 metadata:
-  author: ring
+  author: uniswap
 ---
 
 # Skill Name
@@ -93,7 +106,7 @@ description: Expert agent for complex swap integration questions
 Instructions for the agent on how to handle specialized queries...
 ```
 
-Not all plugins include agents. Currently, `ring-trading` provides a specialized expert agent.
+Not all plugins include agents. Currently, `uniswap-trading` and `uniswap-viem` provide specialized expert agents.
 
 ## Versioning
 

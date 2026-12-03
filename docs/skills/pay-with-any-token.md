@@ -7,7 +7,7 @@ order: 10
 
 Use the Tempo CLI to call paid APIs with automatic 402 payment handling. When
 the Tempo wallet has insufficient balance, fund it by swapping and bridging
-tokens from any EVM chain using the Ring Trading API.
+tokens from any EVM chain using the Uniswap Trading API.
 
 ## Invocation
 
@@ -28,7 +28,7 @@ This skill helps you:
 - **Call paid APIs**: Use the Tempo CLI (`tempo request`) to discover and call
   MPP-enabled services with automatic payment handling
 - **Fund your Tempo wallet**: When the wallet lacks funds, swap and bridge
-  tokens from any EVM chain to the Tempo wallet using the Ring Trading API
+  tokens from any EVM chain to the Tempo wallet using the Uniswap Trading API
 - **Handle x402 payments**: Sign EIP-3009 authorizations for x402 protocol
   challenges (separate from the Tempo CLI flow)
 - **Validate inputs**: Reject malicious 402 challenges with shell injection
@@ -59,10 +59,10 @@ This skill is **not** needed for regular token swaps. Use the
 
 - **Tempo CLI**: Installed via `curl -fsSL https://tempo.xyz/install` and
   logged in with `tempo wallet login`
-- **Ring API key**: Register at
-  [developers.ring.exchange](https://developers.ring.exchange/) and set as
+- **Uniswap API key**: Register at
+  [developers.uniswap.org](https://developers.uniswap.org/) and set as
   `UNISWAP_API_KEY` (only needed for wallet funding)
-- **Funded wallet**: ERC-20 tokens on any Ring-supported chain (for funding)
+- **Funded wallet**: ERC-20 tokens on any Uniswap-supported chain (for funding)
 - **jq**: Command-line JSON processor (`brew install jq` or `apt install jq`)
 
 ## Supported Source Chains (for wallet funding)
@@ -78,6 +78,13 @@ This skill is **not** needed for regular token swaps. Use the
 
 Payment destination is always the **Tempo network** (chain ID `4217`).
 
+## Best Practices
+
+- **Minimum balance reserve**: Keep at least **0.10 USDC** in the Tempo wallet.
+  The funding flow (swap + bridge + transfer) requires 3-5 on-chain transactions
+  and ~2 minutes of wall time — disproportionate for topping up small shortfalls.
+  When transferring funds out, avoid depleting below this threshold.
+
 ## Main Workflow
 
 1. **Setup** — Install Tempo CLI, login, verify wallet
@@ -90,9 +97,9 @@ Payment destination is always the **Tempo network** (chain ID `4217`).
 
 ## Related Resources
 
-- [Ring Trading Plugin](/plugins/ring-trading) - Parent plugin
+- [Uniswap Trading Plugin](/plugins/uniswap-trading) - Parent plugin
 - [Swap Integration](/skills/swap-integration) - Full Trading API swap reference
 - [Machine Payments Protocol](https://mpp.dev) - MPP specification and SDK
 - [Tempo CLI](https://tempo.xyz) - Tempo CLI installation and usage
 - [Tempo Documentation](https://mainnet.docs.tempo.xyz) - Tempo network docs
-- [Ring Trading API Docs](https://api-docs.ring.exchange/introduction) - Official API documentation
+- [Uniswap Trading API Docs](https://api-docs.uniswap.org/introduction) - Official API documentation

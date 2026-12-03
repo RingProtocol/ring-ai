@@ -102,7 +102,7 @@ If `vercel.json` already has other config (e.g. `rewrites`), merge the `headers`
 
 #### Netlify / Fleek (`_headers` file)
 
-```
+```text
 /*
   Content-Security-Policy: frame-ancestors 'self' https://wallet.ring.exchange;
   X-Frame-Options: SAMEORIGIN
@@ -131,7 +131,7 @@ When implementing, complete ALL of the following:
 
 Test the integration at:
 
-```
+```text
 https://wallet.ring.exchange/?testdapp=YOUR_API_KEY Or YOUR_DAPP_NAME
 ```
 

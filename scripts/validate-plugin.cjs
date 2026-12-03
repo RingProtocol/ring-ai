@@ -9,7 +9,7 @@
  *   node scripts/validate-plugin.cjs <plugin-path>
  *
  * Example:
- *   node scripts/validate-plugin.cjs packages/plugins/ring-hooks
+ *   node scripts/validate-plugin.cjs packages/plugins/uniswap-hooks
  *
  * Expected Plugin Structure:
  *   <plugin-name>/
@@ -31,8 +31,16 @@
  *   - project.json has 'type:plugin' tag
  *   - Referenced component directories exist
  *   - JSON files are valid
+ *   - plugin.json and package.json declare the same version
+ *
+ * Version parity:
+ *   .claude-plugin/plugin.json is the authoritative version for a plugin. It is
+ *   what Claude Code reads and what CLAUDE.md tells contributors to bump.
+ *   package.json must be kept equal to it so the two never disagree about which
+ *   release a plugin is on.
  */
 
+const { skillArtifact } = require('./skill-artifact.cjs');
 const fs = require('fs');
 const path = require('path');
 
@@ -66,7 +74,11 @@ function checkEvalCoverage(pluginPath) {
     .map((dirent) => dirent.name);
 
   for (const skill of skills) {
-    const evalSuitePath = path.join(evalsDir, skill, 'promptfoo.yaml');
+    const evalSuitePath = path.join(
+      evalsDir,
+      skillArtifact(path.basename(pluginPath), skill),
+      'promptfoo.yaml'
+    );
     if (fs.existsSync(evalSuitePath)) {
       result.found.push(skill);
     } else {
@@ -83,6 +95,8 @@ function checkEvalCoverage(pluginPath) {
 function validatePlugin(pluginPath) {
   const errors = [];
   const warnings = [];
+  let pluginVersion;
+  let packageVersion;
 
   console.log(`\nValidating plugin: ${pluginPath}\n`);
 
@@ -123,6 +137,8 @@ function validatePlugin(pluginPath) {
         }
       }
 
+      pluginVersion = pluginJson.version;
+
       console.log(`  ✓ plugin.json: ${pluginJson.name} v${pluginJson.version}`);
     } catch {
       errors.push(`Invalid JSON in plugin.json`);
@@ -142,9 +158,23 @@ function validatePlugin(pluginPath) {
         errors.push(`package.json missing version field`);
       }
 
-      console.log(`  ✓ package.json: ${packageJson.name}`);
+      packageVersion = packageJson.version;
+
+      console.log(`  ✓ package.json: ${packageJson.name} v${packageJson.version}`);
     } catch {
       errors.push(`Invalid JSON in package.json`);
+    }
+  }
+
+  // Version parity: plugin.json is authoritative, package.json must match it.
+  if (pluginVersion && packageVersion) {
+    if (pluginVersion === packageVersion) {
+      console.log(`  ✓ version parity: ${pluginVersion}`);
+    } else {
+      errors.push(
+        `Version mismatch: .claude-plugin/plugin.json is ${pluginVersion} but package.json is ${packageVersion}. ` +
+          `plugin.json is authoritative, so set package.json "version" to ${pluginVersion}.`
+      );
     }
   }
 
@@ -224,7 +254,7 @@ const pluginPath = args.find((arg) => !arg.startsWith('--'));
 
 if (!pluginPath) {
   console.error('Usage: node scripts/validate-plugin.cjs <plugin-path> [--require-evals]');
-  console.error('Example: node scripts/validate-plugin.cjs packages/plugins/ring-hooks');
+  console.error('Example: node scripts/validate-plugin.cjs packages/plugins/uniswap-hooks');
   console.error('');
   console.error('Options:');
   console.error('  --require-evals  Fail if any skill is missing an eval suite');

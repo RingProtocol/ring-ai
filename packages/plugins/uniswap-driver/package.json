@@ -1,17 +1,17 @@
 {
-  "name": "@ring/ring-driver",
-  "version": "0.2.0",
+  "name": "@uniswap/uniswap-driver",
+  "version": "0.5.4",
   "private": true,
-  "description": "AI-powered assistance for planning Ring swaps and liquidity positions",
+  "description": "AI-powered assistance for planning Uniswap swaps and liquidity positions",
   "author": {
-    "name": "Ring Labs",
-    "email": "ai-services@ring.org"
+    "name": "Uniswap Labs",
+    "email": "ai-services@uniswap.org"
   },
   "license": "MIT",
   "keywords": [
     "claude-code",
     "plugin",
-    "ring",
+    "uniswap",
     "swap",
     "liquidity",
     "defi",

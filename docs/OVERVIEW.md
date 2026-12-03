@@ -1,41 +1,73 @@
-# Ring AI
+# Uniswap AI
 
-Ring-specific AI tools (skills, plugins, agents) for developers and AI agents integrating the trading API.
+Uniswap-specific AI tools (skills, plugins, agents) for developers and AI agents integrating the trading API.
 
 ## Overview
 
-This repository provides Claude Code plugins and AI development tools specifically designed for building on the Ring protocol.
+This repository provides Claude Code plugins and AI development tools specifically designed for building on the Uniswap protocol.
 
 ## Installation
 
 ### Skills CLI (Any Agent)
 
 ```bash
-# Install all Ring AI skills via the skills.sh CLI
-npx skills add ringprotocol/ring-ai
+# Install all Uniswap AI skills via the skills.sh CLI
+npx skills add Uniswap/uniswap-ai
 ```
 
 ### Claude Code Marketplace
 
-````bash
-# Install the ring-ai plugin marketplace
-/plugin marketplace add ringprotocol/ring-ai
+```bash
+# Install the uniswap-ai plugin marketplace
+/plugin marketplace add uniswap/uniswap-ai
+
+# Install a specific plugin
+/plugin install uniswap-hooks
+```
 
 ## Plugins
 
+### uniswap-hooks
 
-### ring-trading
+AI-powered, security-first assistance for creating Uniswap v4 hooks.
 
-Integrate Ring swaps via Trading API, Universal Router SDK, or direct smart contract calls.
+**Skills:** `v4-security-foundations`
+
+### uniswap-trading
+
+Integrate Uniswap swaps via Trading API, Universal Router SDK, or direct smart contract calls.
 
 **Skills:** `swap-integration`
 
-### ring-driver
+### uniswap-cca
 
-Plan Ring swaps and liquidity positions with deep link generation for the Ring interface.
+Configure and deploy Continuous Clearing Auction (CCA) smart contracts for token distribution.
+
+**Skills:** `configurator`, `deployer` | **MCP Servers:** `cca-supply-schedule`
+
+### uniswap-driver
+
+Plan Uniswap swaps and liquidity positions with deep link generation for the Uniswap interface.
 
 **Skills:** `swap-planner`, `liquidity-planner`
 
+### uniswap-viem
+
+Foundational EVM blockchain integration using viem and wagmi.
+
+**Skills:** `viem-integration`
+
+### uniswap-trading-tools
+
+Automated trading tools — dollar-cost averaging, weighted index baskets, and copy-trading — that delegate execution to existing Uniswap skills. Asset-agnostic across crypto-native tokens and tokenized real-world assets (RWAs), and portable to any chain where Uniswap is deployed.
+
+**Skills:** `dca-bot`, `index-bot`, `copy-trade`
+
+### uniswap-permissioned-pools
+
+Reference material for engineering teams standing up a Uniswap v4 Permissioned Pool for a transfer-restricted ERC-20: the contract stack, the ordered setup journey, the ordering the contracts enforce, and the trust model. Also includes an interactive configurator that collects and validates setup parameters into a JSON config, and a guided deployer that walks the config through the on-chain setup sequence as ordered command sequences. Contract mechanics only — does not constitute legal, financial, investment, tax, or compliance advice, and is not a compliance review.
+
+**Skills:** `permissioned-pools-issuer`, `permissioned-pools-configurator`, `permissioned-pools-deployer`
 
 ## Agent-Agnostic Design
 
@@ -56,28 +88,28 @@ All tools in this repository are designed to work with any LLM coding agent, not
 ### Prerequisites
 
 - Node.js 22.x
-- npm 11.7.0
+- [Bun](https://bun.sh) 1.4.4 or later
 
 ### Setup
 
 ```bash
 # Install dependencies
-npm install
+bun install
 
 # Build all packages
-npx nx run-many -t build
+bunx nx run-many -t build
 
 # Run tests
-npx nx run-many -t test
+bunx nx run-many -t test
 
 # Run linting
-npx nx run-many -t lint
-````
+bunx nx run-many -t lint
+```
 
 ### Project Structure
 
 ```text
-ring-ai/
+uniswap-ai/
 ├── packages/
 │   └── plugins/         # Claude Code plugins (skills live here)
 ├── evals/               # AI tool evaluations (Promptfoo)
@@ -98,19 +130,15 @@ Contributions are welcome. Please ensure:
 PRs are automatically validated by several workflows:
 
 - **PR Checks** - Build, lint, test, documentation prose linting, and plugin validation
-- **Claude Code Review** - AI-powered code review with inline comments
-- **Claude Docs Check** - Validates CLAUDE.md and README updates, ensures plugin version bumps
 
-If the docs check flags missing documentation updates, you can apply the suggested changes directly from the PR comments.
-
-See [.github/workflows/CLAUDE.md](https://github.com/ringprotocol/ring-ai/blob/main/.github/workflows/CLAUDE.md) for detailed CI documentation.
+See [.github/workflows/CLAUDE.md](https://github.com/Uniswap/uniswap-ai/blob/main/.github/workflows/CLAUDE.md) for detailed CI documentation.
 
 ## License
 
-MIT License - see [LICENSE](https://github.com/ringprotocol/ring-ai/blob/main/LICENSE) for details.
+MIT License - see [LICENSE](https://github.com/Uniswap/uniswap-ai/blob/main/LICENSE) for details.
 
 ## Links
 
-- [Ring API Docs](https://api-docs.ring.exchange/introduction)
-- [Ring v4 Docs](https://docs.ring.exchange/contracts/v4/overview)
+- [Uniswap API Docs](https://api-docs.uniswap.org/introduction)
+- [Uniswap v4 Docs](https://docs.uniswap.org/contracts/v4/overview)
 - [Claude Code](https://claude.ai/code)

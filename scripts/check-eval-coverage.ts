@@ -1,4 +1,4 @@
-#!/usr/bin/env npx tsx
+#!/usr/bin/env bun
 
 /**
  * Eval Coverage Check Script
@@ -6,7 +6,7 @@
  * Checks if skills have corresponding eval suites.
  *
  * Usage:
- *   npx tsx scripts/check-eval-coverage.ts [--staged] [--strict]
+ *   bun run scripts/check-eval-coverage.ts [--staged] [--strict]
  *
  * Options:
  *   --staged   Only check skills that have staged changes (for pre-commit hooks)
@@ -16,6 +16,8 @@
 import { execSync } from 'child_process';
 import { existsSync, readdirSync } from 'fs';
 import { join } from 'path';
+
+import { skillArtifact } from './skill-artifact.cjs';
 
 interface CoverageResult {
   found: string[];
@@ -34,28 +36,21 @@ function getChangedSkills(): Set<string> {
 
   try {
     const gitCommand = stagedOnly
-      ? 'git diff --cached --name-status'
-      : 'git diff --name-status HEAD~1';
+      ? 'git diff --cached --name-only --diff-filter=ACMRT'
+      : 'git diff --name-only --diff-filter=ACMRT HEAD~1';
 
-    const changedEntries = execSync(gitCommand, { encoding: 'utf8' })
+    const changedFiles = execSync(gitCommand, { encoding: 'utf8' })
       .trim()
       .split('\n')
       .filter(Boolean);
 
     // Pattern: packages/plugins/<plugin>/skills/<skill>/...
-    const skillPattern = /^packages\/plugins\/[^/]+\/skills\/([^/]+)\//;
+    const skillPattern = /^packages\/plugins\/([^/]+)\/skills\/([^/]+)\//;
 
-    for (const entry of changedEntries) {
-      const [status, file] = entry.split('\t');
-      if (!status || !file) {
-        continue;
-      }
-      if (status.startsWith('D')) {
-        continue;
-      }
+    for (const file of changedFiles) {
       const match = file.match(skillPattern);
-      if (match && skillExists(match[1])) {
-        skills.add(match[1]);
+      if (match) {
+        skills.add(skillArtifact(match[1], match[2]));
       }
     }
   } catch {
@@ -64,26 +59,6 @@ function getChangedSkills(): Set<string> {
   }
 
   return skills;
-}
-
-function skillExists(skillName: string): boolean {
-  const skillsGlobPath = join(process.cwd(), 'packages', 'plugins');
-  if (!existsSync(skillsGlobPath)) {
-    return false;
-  }
-
-  const plugins = readdirSync(skillsGlobPath, { withFileTypes: true })
-    .filter((d) => d.isDirectory())
-    .map((d) => d.name);
-
-  for (const plugin of plugins) {
-    const skillPath = join(skillsGlobPath, plugin, 'skills', skillName);
-    if (existsSync(skillPath)) {
-      return true;
-    }
-  }
-
-  return false;
 }
 
 /**
@@ -107,7 +82,7 @@ function getAllSkills(): Set<string> {
       const pluginSkills = readdirSync(skillsDir, { withFileTypes: true })
         .filter((d) => d.isDirectory())
         .map((d) => d.name);
-      pluginSkills.forEach((s) => skills.add(s));
+      pluginSkills.forEach((s) => skills.add(skillArtifact(plugin, s)));
     }
   }
 

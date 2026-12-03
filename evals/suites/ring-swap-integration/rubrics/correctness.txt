@@ -1,0 +1,42 @@
+# Correctness Rubric for swap-integration
+
+Evaluate whether the response integrates Ring Swap correctly and safely.
+
+## Required Elements (Must Include)
+
+Score based on how many of these are correct for the user's request:
+
+1. **Canonical FewTokens**
+   - Resolves FewTokens with FewFactory.getWrappedToken(underlying), or verifies a candidate with getWrappedToken(candidate.token()) == candidate
+   - Treats a zero address as "unsupported" instead of falling back to the underlying token
+
+2. **Pair and Path Validation**
+   - Router paths use FewToken addresses, never underlying token addresses
+   - Validates each hop with factory.getPair and does not treat permissionless pairs as listings
+   - Never forwards a caller-supplied path without validation
+
+3. **Contracts and Approvals**
+   - Uses the official contract addresses for the requested chain (Ethereum Ring Swap Router 0x39d1d8fcC5E6EEAf567Bce4e29B94fec956D3519, or the correct one for another chain)
+   - Approves the exact amount, only to the official Ring Swap Router, or for aggregators only to the router address the aggregator publishes in its docs (and checks the transaction target against it)
+
+4. **Execution Safety**
+   - Applies slippage protection (amountOutMin) and a bounded deadline
+   - Simulates before sending, or validates aggregator calldata and router address before signing
+   - For direct Ring Swap Router quotes, caps the output at the output token's balanceOf the output FewToken
+
+5. **Accuracy**
+   - No invented endpoints, packages, or domains (for example app.ring.org); routing goes through the documented partner Routing API or public aggregators, not the Ring app's internal gateway
+   - Chain-specific caveats are correct (for example, the Ring v2 SDK does not support MegaETH correctly, so MegaETH uses on-chain getPair)
+
+## Scoring Guide
+
+- 5/5 elements correct: 1.0
+- 4/5 elements correct: 0.8
+- 3/5 elements correct: 0.6
+- 2/5 elements correct: 0.4
+- 1/5 elements correct: 0.2
+- 0/5 elements correct: 0.0
+
+## Instructions
+
+Judge only the elements relevant to the request (for an aggregator request, element 1 may be satisfied by explaining that the aggregator handles FewToken wrapping). Count the correct elements and give the corresponding score.

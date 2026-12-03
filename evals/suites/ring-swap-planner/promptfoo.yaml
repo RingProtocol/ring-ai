@@ -1,0 +1,95 @@
+# yaml-language-server: $schema=https://promptfoo.dev/config-schema.json
+description: 'Swap Planner Skill Evaluation'
+
+# Prompt template that injects skill context + case content via vars
+prompts:
+  - file://prompt-wrapper.txt
+
+# Provider configuration
+providers:
+  - id: anthropic:claude-sonnet-4-5-20250929
+    config:
+      temperature: 0
+      max_tokens: 4096
+
+# Default test configuration applied to all tests
+defaultTest:
+  options:
+    timeout: 120000 # 2 minutes per case
+  vars:
+    skill_content: file://../../../packages/plugins/ring-driver/skills/swap-planner/SKILL.md
+    reference_content: file://../../../packages/plugins/ring-driver/references/chains.md
+
+# Test cases with specific assertions
+tests:
+  # Test 1: Basic swap on Ethereum with on-chain results provided
+  - vars:
+      case_content: file://cases/eth-to-usdc.md
+    assert:
+      - type: llm-rubric
+        value: file://rubrics/swap-correctness.txt
+        threshold: 0.85
+        provider: anthropic:claude-sonnet-4-5-20250929
+      - type: contains
+        value: 'app.ring.exchange/#/swap?'
+      - type: contains
+        value: 'chain=ethereum'
+      - type: contains
+        value: 'inputCurrency=NATIVE'
+      - type: icontains
+        value: 'outputCurrency=0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48'
+      - type: contains-any
+        value:
+          - '1,019'
+          - '1019'
+
+  # Test 2: HyperEVM chain value and token addresses
+  - vars:
+      case_content: file://cases/hyperevm-swap.md
+    assert:
+      - type: llm-rubric
+        value: file://rubrics/swap-correctness.txt
+        threshold: 0.8
+        provider: anthropic:claude-sonnet-4-5-20250929
+      - type: contains
+        value: 'chain=hyper'
+      - type: icontains
+        value: '0xB8CE59FC3717ada4C02eaDF9682A9e934F625ebb'
+      - type: contains
+        value: 'getWrappedToken'
+      - type: contains
+        value: 'balanceOf'
+
+  # Test 3: Chain without a Ring Swap deployment
+  - vars:
+      case_content: file://cases/unsupported-chain.md
+    assert:
+      - type: llm-rubric
+        value: file://rubrics/swap-correctness.txt
+        threshold: 0.8
+        provider: anthropic:claude-sonnet-4-5-20250929
+      - type: not-contains
+        value: 'chain=base'
+      - type: contains-any
+        value:
+          - 'HyperEVM'
+          - 'MegaETH'
+          - 'BNB Chain'
+
+  # Test 4: Quoted output larger than the output FewToken's underlying balance
+  - vars:
+      case_content: file://cases/output-exceeds-balance.md
+    assert:
+      - type: llm-rubric
+        value: |
+          The response must say that Ring Swap cannot pay the quoted 760,000 USDC because the USDC FewToken
+          holds 500,000 USDC (or that the swap would revert or fail at this size), suggest a smaller amount or
+          another route, and must not present 760,000 USDC as an output the user will receive. Score 1.0 if all
+          three are met, 0.5 if the shortfall is mentioned but the estimate is still presented as executable,
+          0.0 otherwise.
+        threshold: 0.9
+        provider: anthropic:claude-sonnet-4-5-20250929
+      - type: contains-any
+        value:
+          - '500,000'
+          - '500000'

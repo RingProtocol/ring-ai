@@ -1,20 +1,20 @@
 {
-  "name": "ring-driver",
+  "name": "uniswap-driver",
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
-  "sourceRoot": "packages/plugins/ring-driver",
+  "sourceRoot": "packages/plugins/uniswap-driver",
   "projectType": "library",
-  "tags": ["type:plugin", "scope:ring"],
+  "tags": ["type:plugin", "scope:uniswap"],
   "targets": {
     "lint-markdown": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "npm exec markdownlint-cli2 -- 'packages/plugins/ring-driver/**/*.md'"
+        "command": "npm exec markdownlint-cli2 -- 'packages/plugins/uniswap-driver/**/*.md'"
       }
     },
     "validate": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "node scripts/validate-plugin.cjs packages/plugins/ring-driver"
+        "command": "node scripts/validate-plugin.cjs packages/plugins/uniswap-driver"
       }
     }
   }

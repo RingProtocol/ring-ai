@@ -1,19 +1,21 @@
-# Ring Trading Plugin
+# Uniswap Trading Plugin
 
-Integrate Ring swaps into frontends, backends, and smart contracts.
+Integrate Uniswap swaps into frontends, backends, and smart contracts.
 
 ## Installation
 
 ```bash
-claude plugin add @ring/ring-trading
+claude plugin add @uniswap/uniswap-trading
 ```
 
 ## Skills
 
-| Skill                | Description                                                     |
-| -------------------- | --------------------------------------------------------------- |
-| `swap-integration`   | Integrate Ring swaps via Trading API, Universal Router, or SDKs |
-| `pay-with-any-token` | Pay HTTP 402 challenges (MPP/x402) using tokens via Ring swaps  |
+| Skill                | Description                                                                                                   |
+| -------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `swap-integration`   | Integrate Uniswap swaps via Trading API, Universal Router, or SDKs                                            |
+| `pay-with-any-token` | Pay HTTP 402 challenges (MPP/x402) using tokens via Uniswap swaps                                             |
+| `v4-sdk-integration` | Build swap and liquidity UX using the Uniswap v4 SDK directly (V4Planner, Quoter, StateView, PositionManager) |
+| `lp-integration`     | Integrate liquidity provisioning via the Uniswap LP API (create, increase, decrease, claim fees) for v2/v3/v4 |
 
 ## Use Cases
 
@@ -24,15 +26,16 @@ This plugin helps developers build:
 - **Smart Contract Integrations** - Solidity contracts calling Universal Router
 - **Smart Account (ERC-4337) Swaps** - Automated swaps via delegated smart accounts
 - **L2 DeFi Applications** - Handling WETH unwrapping and chain-specific patterns
+- **v4 SDK Swap/Liquidity Apps** - Direct SDK integration using V4Planner, Quoter, and PositionManager without the Trading API
 
 ## Quick Start
 
 ### Using the Skill
 
-The `swap-integration` skill activates when you mention building swaps or integrating Ring:
+The `swap-integration` skill activates when you mention building swaps or integrating Uniswap:
 
 ```text
-"Help me integrate Ring swaps into my frontend"
+"Help me integrate Uniswap swaps into my frontend"
 "Build a swap script that trades USDC for ETH"
 "Create a smart contract that executes swaps via Universal Router"
 ```
@@ -45,9 +48,9 @@ The `swap-integration` skill activates when you mention building swaps or integr
 
 ## Supported Protocols
 
-- Ring V2
-- Ring V3
-- Ring V4
+- Uniswap V2
+- Uniswap V3
+- Uniswap V4
 - Universal Router (unified interface for all versions)
 
 ## Integration Methods
@@ -60,10 +63,10 @@ The `swap-integration` skill activates when you mention building swaps or integr
 
 ## Prerequisites
 
-This plugin assumes familiarity with viem basics. Install the **ring-viem** plugin for comprehensive viem/wagmi guidance:
+This plugin assumes familiarity with viem basics. Install the **uniswap-viem** plugin for comprehensive viem/wagmi guidance:
 
 ```bash
-claude plugin add @ring/ring-viem
+claude plugin add @uniswap/uniswap-viem
 ```
 
 ## License

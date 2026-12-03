@@ -1,0 +1,194 @@
+---
+name: liquidity-planner
+description: Plan a Ring Swap liquidity position (full-range, 0.30% fee, FewToken pairs) and generate a deep link that opens it in the Ring app (app.ring.exchange), after checking the pair on-chain and estimating pool share, required amounts, fee income, and impermanent loss. Use when the user asks to "provide liquidity on Ring", "add liquidity to a Ring pool", "create a Ring LP position", "become a liquidity provider on Ring Swap", "LP on FewV2", or asks about Ring Swap LP returns or risks.
+allowed-tools: Read, Glob, Grep, Bash(curl:*), Bash(jq:*), Bash(cast:*), Bash(xdg-open:*), Bash(open:*), WebFetch, AskUserQuestion
+model: sonnet
+license: MIT
+metadata:
+  author: ring
+  version: '1.0.0'
+---
+
+# Liquidity Position Planning
+
+Plan a Ring Swap liquidity position and hand the user a deep link that opens position creation in the Ring app. The user reviews and signs in the app; this skill never signs or sends transactions.
+
+> **Runtime Compatibility:** This skill uses `AskUserQuestion` for interactive prompts. If `AskUserQuestion` is not available, collect the same parameters in conversation.
+
+Shared data: `../../references/chains.md` (chains, `chain` URL values, RPC URLs, Ring Swap contracts, token addresses, read-only call templates).
+
+## How Ring Swap Positions Work
+
+- Ring Swap is a constant-product AMM (Uniswap V2 math). Every position is **full range**; there is no price range or fee tier to choose. The swap fee is **0.30%**, paid to liquidity providers pro rata.
+- Pairs hold **FewTokens**. The Ring app wraps the user's underlying tokens (USDC, WETH, ...) into FewTokens when adding liquidity and unwraps them when removing it.
+- Deposits must match the pool's current reserve ratio. The user enters one amount and the app computes the other.
+- LP tokens represent the position. Removing liquidity returns both tokens at the then-current ratio plus accumulated fees.
+- Removing liquidity unwraps both FewTokens, and unwrapping transfers the underlying held by each FewToken contract. That balance is shared by every Ring Swap pair and holder of the FewToken; a withdrawal larger than it reverts. Reserves are FewToken balances and can be larger than the underlying available to withdraw.
+- Scope: Ring Swap on Ethereum, BNB Chain, HyperEVM, and MegaETH. Other position types shown in the Ring app are outside this skill.
+
+## Workflow
+
+### Step 1: Gather LP Intent
+
+| Parameter | Required               | Example                                |
+| --------- | ---------------------- | -------------------------------------- |
+| Token A   | Yes                    | ETH, USDC, or an address               |
+| Token B   | Yes                    | USDC, WBTC, or an address              |
+| Amount    | Yes                    | `1` ETH, or a USD budget               |
+| Chain     | Yes (default Ethereum) | Ethereum, BNB Chain, HyperEVM, MegaETH |
+
+If anything is missing, ask with `AskUserQuestion`:
+
+```json
+{
+  "questions": [
+    {
+      "question": "Which Ring Swap pair do you want to provide liquidity to?",
+      "header": "Pair",
+      "options": [
+        { "label": "ETH / USDC (Ethereum)", "description": "Ring Swap fwWETH / fwUSDC pair" },
+        { "label": "HYPE / USD₮0 (HyperEVM)", "description": "WHYPE paired with a stablecoin" },
+        { "label": "Stablecoin pair", "description": "For example USDH / USDC on HyperEVM" },
+        { "label": "Custom pair", "description": "Specify chain and tokens" }
+      ],
+      "multiSelect": false
+    }
+  ]
+}
+```
+
+### Step 2: Validate Inputs
+
+- Addresses must match `^0x[a-fA-F0-9]{40}$`.
+- Chain must be one of `ethereum`, `bnb`, `hyper`, `megaeth`.
+- Amounts must match `^[0-9]+(\.[0-9]+)?$` and be greater than zero.
+- Reject input containing shell metacharacters (`;`, `|`, `$`, `` ` ``, `&`, `(`, `)`, `>`, `<`, `\`, `'`, `"`, newlines).
+
+### Step 3: Resolve Tokens
+
+1. Native token: `NATIVE` in the link; wrapped-native address for on-chain checks.
+2. Known symbols: tables in `../../references/chains.md`.
+3. User-provided address: confirm it is a contract and read `decimals()` and `symbol()` on-chain.
+4. Unresolved symbol: ask the user for the address; do not guess from search results.
+
+If an address came from anywhere other than the user or the tables, label it `Web-discovered (unverified)`, warn about scam and honeypot risk, and get explicit confirmation before continuing.
+
+### Step 4: Check the Pair On-Chain (Read-Only)
+
+Use the templates in `../../references/chains.md`.
+
+1. `fwA = FewFactory.getWrappedToken(tokenA)`, `fwB = FewFactory.getWrappedToken(tokenB)`. A zero address means Ring Swap cannot hold that token; stop and tell the user.
+2. `pair = Factory.getPair(fwA, fwB)`.
+   - **Pair exists:** read `getReserves()`, `token0()`, and `totalSupply()`.
+   - **No pair:** the first deposit creates the pair and **sets its initial price**. Warn that a deposit at a ratio different from the market price is immediately arbitraged at the depositor's expense, and get explicit confirmation before continuing.
+3. Only describe a pair as a Ring Swap pool if both FewTokens came from step 1. Factory pairs are permissionless and are not listing signals.
+4. Read the underlying held by each FewToken contract: `tokenA.balanceOf(fwA)` and `tokenB.balanceOf(fwB)` (template in `../../references/chains.md`). A deposit adds to these balances, and every holder of the FewToken withdraws from them. Report them next to the pair's reserves. If a balance is smaller than the pair's reserve of that token, tell the user that withdrawals depend on that shared balance and revert once other holders have withdrawn it.
+
+### Step 5: Size the Position
+
+With reserves `rA`, `rB` (raw units, mapped through `token0()`):
+
+- Required amount of B for amount A: `amountB = amountA × rB / rA`.
+- Pool share after deposit: `share ≈ amountA / (rA + amountA)`.
+- Pool value: reserves × underlying USD prices from DefiLlama (`https://coins.llama.fi/prices/current/{defillamaKey}:{address}`; keys in `../../references/chains.md`).
+
+### Step 6: Estimate Fee Income (Historical, Optional)
+
+Ring has no documented volume API. Use recent `Swap` events of the pair:
+
+```bash
+# ~24h on Ethereum is ~7,200 blocks; adjust for the chain's block time
+latest=$(cast block-number --rpc-url "$rpc_url")
+cast logs --from-block $((latest - 7200)) --to-block "$latest" --address "$pair" \
+  "Swap(address indexed sender, uint amount0In, uint amount1In, uint amount0Out, uint amount1Out, address indexed to)" \
+  --rpc-url "$rpc_url" --json
+```
+
+Sum `amount0In` and `amount1In` from the event data, value them in USD, and compute:
+
+- Daily LP fees ≈ 24h volume × 0.30%.
+- User's daily fees ≈ daily LP fees × share.
+- Fee APR ≈ daily LP fees × 365 / pool value.
+
+Label the result as **historical, not a forecast**. If the RPC rejects the block range, query smaller ranges or skip this step.
+
+### Step 7: Explain Impermanent Loss
+
+For a price change ratio `r` between the two tokens, a full-range constant-product position underperforms holding by `IL = 2√r / (1 + r) − 1`:
+
+| Price change of one token vs the other | Impermanent loss |
+| -------------------------------------- | ---------------- |
+| 1.25× or 0.8×                          | −0.6%            |
+| 1.5× or 0.67×                          | −2.0%            |
+| 2× or 0.5×                             | −5.7%            |
+| 3× or 0.33×                            | −13.4%           |
+| 5× or 0.2×                             | −25.5%           |
+
+Fees offset impermanent loss only if accumulated fees exceed it. Stablecoin pairs have low impermanent loss while both tokens hold their peg, and large losses if one depegs.
+
+### Step 8: Generate the Deep Link
+
+```text
+https://app.ring.exchange/#/positions/create/fewv2?chain={chain}&currencyA={tokenA}&currencyB={tokenB}
+```
+
+| Parameter   | Description  | Values                                |
+| ----------- | ------------ | ------------------------------------- |
+| `chain`     | Network      | `ethereum`, `bnb`, `hyper`, `megaeth` |
+| `currencyA` | First token  | Underlying token address or `NATIVE`  |
+| `currencyB` | Second token | Underlying token address or `NATIVE`  |
+
+- Keep the `/#/` in the link. The Ring app uses hash routing; without it the app ignores the path and parameters.
+- Never put FewToken addresses in the link.
+- Do not combine `NATIVE` with the wrapped-native address in one link; the app drops the second token.
+- To view an existing position: `https://app.ring.exchange/#/positions/fewv2/{chain}/{pairAddress}`. All positions: `https://app.ring.exchange/#/positions`.
+
+### Step 9: Present the Plan and Open the Link
+
+```markdown
+## Liquidity Position Summary
+
+| Parameter                | Value                                    |
+| ------------------------ | ---------------------------------------- |
+| Chain                    | Ethereum                                 |
+| Pair                     | ETH / USDC (Ring reference table)        |
+| Deposit                  | 1 ETH + ~2,045 USDC (current pool ratio) |
+| Pool share after deposit | ~0.017%                                  |
+| Swap fee                 | 0.30%, full range                        |
+| Historical fee APR       | ~x% (last 24h, not a forecast)           |
+
+### Risks
+
+- Impermanent loss: −5.7% if one token doubles against the other
+- Smart contract and FewToken wrapping risk
+- Withdrawals are paid from the WETH and USDC held by the FewToken contracts, a balance shared with every other holder
+- Fee income varies with trading volume
+
+[Open in Ring](https://app.ring.exchange/#/positions/create/fewv2?chain=ethereum&currencyA=NATIVE&currencyB=0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48)
+```
+
+Open only `https://app.ring.exchange/` URLs:
+
+```bash
+# macOS
+open "https://app.ring.exchange/#/positions/create/fewv2?chain=ethereum&currencyA=NATIVE&currencyB=0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48"
+# Linux
+xdg-open "https://app.ring.exchange/#/positions/create/fewv2?chain=ethereum&currencyA=NATIVE&currencyB=0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48"
+```
+
+If opening fails, show the full URL so the user can copy it.
+
+## Important Considerations
+
+- **No custody.** Never ask for private keys or seed phrases and never construct or send transactions.
+- **File access.** Read only the current project and this plugin's references unless the user explicitly asks for another file.
+- **Unsupported tokens.** Fee-on-transfer and rebasing tokens cannot be held by Ring Swap pairs.
+- **Fresh data.** Reserves and FewToken balances change every block; re-read them if the user waits.
+- **Pair authenticity.** A pair appearing in an explorer, token list, or search result is not proof that its tokens are canonical FewTokens.
+
+## Additional Resources
+
+- `../../references/chains.md`: chains, contracts, token tables, read-only call templates
+- [Ring Pool Explorer](https://app.ring.exchange/#/explore/pools)
+- [Ring Swap pools by network](https://docs.ring.exchange/contracts/v2/pools)
+- [Ring docs](https://docs.ring.exchange)
