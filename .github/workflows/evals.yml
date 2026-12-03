@@ -2,6 +2,7 @@ name: Evals
 
 on:
   pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
   workflow_dispatch:
     inputs:
       suite:
@@ -20,7 +21,13 @@ on:
         type: boolean
 
 concurrency:
-  group: evals-${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  # Concurrency is applied before job conditions. Isolate ignored ready events
+  # so they cannot replace a pending run or cancel an active evaluation.
+  group: >-
+    ${{ github.event.action == 'ready_for_review' &&
+        !(github.repository == 'RingProtocol/ring-ai' && github.event.pull_request.number == 6) &&
+        format('ignored-evals-ready-{0}', github.run_id) ||
+        format('evals-{0}-{1}', github.workflow, github.head_ref || github.ref) }}
   cancel-in-progress: true
 
 permissions: {}
@@ -28,6 +35,9 @@ permissions: {}
 jobs:
   check-paths:
     name: Check Changed Paths
+    if: >-
+      github.event.action != 'ready_for_review' ||
+      (github.repository == 'RingProtocol/ring-ai' && github.event.pull_request.number == 6)
     runs-on: ubuntu-latest
     outputs:
       should_run: ${{ steps.filter.outputs.evals }}
