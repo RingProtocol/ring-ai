@@ -84,7 +84,7 @@ Use the templates in `references/chains.md`.
 3. Only describe a pair as a Ring Swap pool if both FewTokens came from step 1. Factory pairs are permissionless and are not listing signals.
 4. Read the underlying held by each FewToken contract: `tokenA.balanceOf(fwA)` and `tokenB.balanceOf(fwB)` (template in `references/chains.md`). A deposit adds to these balances, and every holder of the FewToken withdraws from them. Report them next to the pair's reserves. If a balance is smaller than the pair's reserve of that token, tell the user that withdrawals depend on that shared balance and revert once other holders have withdrawn it.
 
-Describe the pair result in the plan: give the address from `Factory.getPair` and its canonical wrappers, or say that the lookup returned zero. Identify user-supplied snapshots as such. If reads are unavailable, report which checks remain open.
+Describe the pair result in the plan: give the address from `Factory.getPair` and its canonical wrappers, or say that the lookup returned zero. Identify user-supplied snapshots as such. If the pair lookup is unavailable, the pair state is unknown. Ask for a read-only RPC or a block-tagged snapshot on the selected chain, and ask which token and amount the user will deposit. Show a conditional sizing example from Step 5 when useful. Hold the creation link until you can distinguish a funded pair from a first deposit. If the lookup returns zero, there is no pair contract to query for `token0()` or reserves; repeat the lookup after the user confirms. If it now returns a pair, read its token order, reserves and supply before continuing.
 
 ### Step 5: Size the Position
 
@@ -134,7 +134,7 @@ Fees offset impermanent loss only if accumulated fees exceed it. Stablecoin pair
 
 When a user requests a range or fee tier, explain the full-range, fixed-fee alternative and how that changes their exposure. Give an impermanent-loss scenario from the table. Ask for a deposit amount if needed, and explain which reserves set the matching deposit and pool share. Historical fee income also needs observed volume. Leave each estimate pending until its inputs are available.
 
-For a new pair, there is no reserve ratio or trading history. The user's proposed deposits set the opening ratio, in human-readable units. Compare it with the market ratio and explain both the immediate arbitrage risk and subsequent full-range impermanent loss. Ask the user to confirm the two amounts and their implied initial price before generating or opening a creation link. When they confirm, recheck the factory pair and the ratio. If another depositor created or funded the pool in the meantime, size the deposit from the current reserves. If the proposed amounts or ratio change, confirm the new terms.
+For a new pair, there is no reserve ratio or trading history. The user's proposed deposits set the opening ratio, in human-readable units. Compare it with the market ratio and explain both the immediate arbitrage risk and subsequent full-range impermanent loss. Ask the user to confirm the two amounts and their implied initial price before generating or opening a creation link. When they confirm, recheck the factory pair and the ratio. If another depositor created or funded the pool in the meantime, size the deposit from the current reserves. Ask for confirmation in the user's token units, for example “Do you confirm these amounts of A and B at this opening price in B per A?” If the proposed amounts or ratio change, confirm the new terms.
 
 ### Step 8: Generate the Deep Link
 

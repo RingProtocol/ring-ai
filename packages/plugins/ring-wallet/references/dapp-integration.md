@@ -59,8 +59,9 @@ Use the script URL from the wallet host (e.g. `https://wallet.ring.exchange/dapp
 
 ```tsx
 import Script from 'next/script';
+import type { ReactNode } from 'react';
 
-export default function RootLayout({ children }) {
+export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html>
       <head>
@@ -106,6 +107,17 @@ Or if you reference the SDK from a CDN:
 ```text
 script-src 'self' https://wallet.ring.exchange
 ```
+
+To reproduce a framing failure, inspect the final public DApp URL using a GET, including any redirects:
+
+```sh
+curl --silent --show-error --location --dump-header - --output /dev/null "$DAPP_URL" |
+  grep -Ei '^(HTTP/|content-type:|content-security-policy(-report-only)?:|x-frame-options:)'
+```
+
+Use the headers on the actual document response. A `Content-Security-Policy-Report-Only` header reports violations but does not grant framing permission or override X-Frame-Options. Use an enforced ancestor policy on the intended route. Test the SDK source URL separately for a successful JavaScript response.
+
+In Next.js inspect the preview's final HTML response as well as the root layout or custom document. A page served through a CDN can have additional headers. In a nonce-based setup, carry the request's nonce onto the SDK Script and preserve it for the framework's own scripts. A hosted URL which returns an HTML fallback or an HTTP error cannot provide a wallet; use the verified local build before debugging connector selection.
 
 These snippets show the SDK source only. Preserve any nonces or hashes required by the app. Send an enforced HTTP `frame-ancestors` policy on the DApp page as described below.
 

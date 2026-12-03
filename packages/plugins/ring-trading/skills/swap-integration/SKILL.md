@@ -53,6 +53,16 @@ Verified on-chain on 2026-11-12 (router `factory()`, `fewFactory()`, `fwWETH()` 
 | HyperEVM (999) | `0x4AfC2e4cA0844ad153B090dc32e207c1DD74a8E4` | `0x6B65ed7315274eB9EF06A48132EB04D808700b86` | `0x701D1d675415efA2d2429fB122ccC6dD4FCcA959` | WHYPE `0x5555555555555555555555555555555555555555` → `0x9e1148bC3665a9f7C35F313d89c0432c34928AEf` |
 | MegaETH (4326) | `0x47C436602d2598d0ef4b50888F29a528B6Bccc95` | `0x6AE74eC9D067C734060FC5edB66fC6D48682970E` | `0x88a9A29FA981721C04fdC367ab7e3C83A4C65db9` | WETH `0x4200000000000000000000000000000000000006` → `0x65c46c31E340D6C546309733CF50Ef4d150094C4`  |
 
+Select the deployment **by chain and execution flow** before giving an address. The table above is for the direct FewToken-aware Ring Swap Router. Set `RING_CHAIN_ID` to the intended chain and `RPC_URL` to its trusted endpoint. When the chain is missing, ask the caller to choose one before producing a spender or an executable route.
+
+| Flow                                 | Registry entry and checks                                                                                                                                                                                                                                                                          |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Direct underlying-token swap         | Pin `ringSwapRouter` for the selected chain. Read its code, `factory()` and `fewFactory()` and compare both with that chain's registry entries. For native routes also check `WETH()` and `fwWETH()` against the chain’s wrapped-native entries.                                                   |
+| V2-compatible pair-token integration | Use the Ring-deployed `UniswapV2Router02` only when the integration calls that ABI. Verify its code and `factory()` against the Ring Swap Factory. Direct wrapper-aware methods and getters belong to the direct router above.                                                                     |
+| Universal Router or aggregator build | Determine the actual execution target and allowance spender from the specific execution flow and its official chain registry. Check code on that chain and decode the built transaction. The presence of `universalRouter` or Permit2 in the directory does not establish either role for a quote. |
+
+The [deployment directory](https://docs.ring.exchange/contracts/v2/deployments) links the machine-readable manifest and the fixed-block verification record. Its historical results identify the deployment at those blocks; repeat the reads for the active RPC before presenting a current plan.
+
 Pair init code hash (all chains): `0xa7ae6a5ec37f0c21bbdac560794258c4089b8ae3ffa6e3909b53c6091764a676`. FewToken init code hash: `0x2bdba5734ddf754fb149ef1faa937956c52cfd1f24d68163a95f42d08ec06d38`.
 
 ## Input Validation
@@ -82,14 +92,42 @@ import {
   type Address,
 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
-import { mainnet } from 'viem/chains';
+import { mainnet, bsc, hyperEvm, megaeth } from 'viem/chains';
 
-// Trusted Ethereum deployment. Keep these values outside request input.
-const RING = {
-  factory: '0xeb2A625B704d73e82946D8d026E1F588Eed06416',
-  fewFactory: '0x7D86394139bf1122E82FDF45Bb4e3b038A4464DD',
-  router: '0x39d1d8fcC5E6EEAf567Bce4e29B94fec956D3519',
-} as const;
+// Direct Ring Swap Router deployments from the official registry. Request bodies cannot override them.
+const directDeployments = [
+  {
+    chain: mainnet,
+    factory: '0xeb2A625B704d73e82946D8d026E1F588Eed06416',
+    fewFactory: '0x7D86394139bf1122E82FDF45Bb4e3b038A4464DD',
+    router: '0x39d1d8fcC5E6EEAf567Bce4e29B94fec956D3519',
+  },
+  {
+    chain: bsc,
+    factory: '0x4De602A30Ad7fEf8223dcf67A9fB704324C4dd9B',
+    fewFactory: '0xEeE400Eabfba8F60f4e6B351D8577394BeB972CD',
+    router: '0x20504f37A95eF80e3FC7476c4801fb39AaE6bAd0',
+  },
+  {
+    chain: hyperEvm,
+    factory: '0x4AfC2e4cA0844ad153B090dc32e207c1DD74a8E4',
+    fewFactory: '0x6B65ed7315274eB9EF06A48132EB04D808700b86',
+    router: '0x701D1d675415efA2d2429fB122ccC6dD4FCcA959',
+  },
+  {
+    chain: megaeth,
+    factory: '0x47C436602d2598d0ef4b50888F29a528B6Bccc95',
+    fewFactory: '0x6AE74eC9D067C734060FC5edB66fC6D48682970E',
+    router: '0x88a9A29FA981721C04fdC367ab7e3C83A4C65db9',
+  },
+] as const;
+
+function selectDeployment(chainId: string | undefined) {
+  const entry = directDeployments.find(({ chain }) => String(chain.id) === chainId);
+  if (!entry) throw new Error('Select a supported Ring chain before preparing a swap');
+  return entry;
+}
+const RING = selectDeployment(process.env.RING_CHAIN_ID);
 
 const fewFactoryAbi = parseAbi([
   'function getWrappedToken(address originalToken) view returns (address)',
@@ -112,14 +150,42 @@ const routerAbi = parseAbi([
   'function swapExactTokensForETH(uint256 amountIn, uint256 amountOutMin, address[] path, address to, uint256 deadline) returns (uint256[] amounts)',
 ]);
 
-const publicClient = createPublicClient({ chain: mainnet, transport: http(process.env.RPC_URL) });
+const rpcUrl = process.env.RPC_URL;
+if (!rpcUrl) throw new Error('Configure a trusted RPC endpoint for the selected chain');
+const publicClient = createPublicClient({
+  chain: RING.chain,
+  transport: http(rpcUrl),
+});
+
+async function checkRpcChain() {
+  if ((await publicClient.getChainId()) !== RING.chain.id) throw new Error('Wrong RPC chain');
+}
+
+async function requireCode(addresses: readonly Address[], blockNumber: bigint) {
+  for (const address of addresses) {
+    const code = await publicClient.getCode({ address, blockNumber });
+    if (!code || code === '0x') throw new Error(`Missing deployment code at ${address}`);
+  }
+}
 
 // The registry identifies the trusted router. Its getters cross-check the selected factories.
 async function verifyDeployment() {
-  if ((await publicClient.getChainId()) !== mainnet.id) throw new Error('Wrong RPC chain');
+  await checkRpcChain();
+  const blockNumber = await publicClient.getBlockNumber();
+  await requireCode([RING.router, RING.factory, RING.fewFactory], blockNumber);
   const [factory, fewFactory] = await Promise.all([
-    publicClient.readContract({ address: RING.router, abi: routerAbi, functionName: 'factory' }),
-    publicClient.readContract({ address: RING.router, abi: routerAbi, functionName: 'fewFactory' }),
+    publicClient.readContract({
+      address: RING.router,
+      abi: routerAbi,
+      blockNumber,
+      functionName: 'factory',
+    }),
+    publicClient.readContract({
+      address: RING.router,
+      abi: routerAbi,
+      blockNumber,
+      functionName: 'fewFactory',
+    }),
   ]);
   if (
     getAddress(factory) !== getAddress(RING.factory) ||
@@ -127,13 +193,18 @@ async function verifyDeployment() {
   ) {
     throw new Error('Router factories do not match the deployment registry');
   }
+  return blockNumber;
 }
 
 /** Canonical FewToken for an underlying ERC-20; throws if none exists. */
-export async function canonicalFewToken(underlying: Address): Promise<Address> {
+export async function canonicalFewToken(
+  underlying: Address,
+  blockNumber?: bigint
+): Promise<Address> {
   const fw = await publicClient.readContract({
     address: RING.fewFactory,
     abi: fewFactoryAbi,
+    blockNumber,
     functionName: 'getWrappedToken',
     args: [underlying],
   });
@@ -142,31 +213,58 @@ export async function canonicalFewToken(underlying: Address): Promise<Address> {
 }
 
 /** Validate a FewToken address that came from somewhere else; returns its underlying. */
-export async function assertCanonicalFewToken(candidate: Address): Promise<Address> {
+export async function assertCanonicalFewToken(
+  candidate: Address,
+  blockNumber?: bigint
+): Promise<Address> {
   const underlying = await publicClient.readContract({
     address: candidate,
     abi: fewTokenAbi,
+    blockNumber,
     functionName: 'token',
   });
-  if (getAddress(await canonicalFewToken(underlying)) !== getAddress(candidate)) {
+  if (getAddress(await canonicalFewToken(underlying, blockNumber)) !== getAddress(candidate)) {
     throw new Error(`${candidate} is not the canonical FewToken for ${underlying}`);
   }
   return underlying;
 }
 
 /** Every element canonical, every hop an existing Ring Swap pair. */
-export async function assertCanonicalPath(path: readonly Address[]): Promise<void> {
+export async function assertCanonicalPath(
+  path: readonly Address[],
+  reportedPools?: readonly Address[],
+  blockNumber?: bigint
+): Promise<void> {
   if (path.length < 2) throw new Error('Path needs at least two FewTokens');
-  for (const fw of path) await assertCanonicalFewToken(fw);
+  if (reportedPools && reportedPools.length !== path.length - 1)
+    throw new Error('Incomplete pool list');
+  for (const fw of path) await assertCanonicalFewToken(fw, blockNumber);
   for (let i = 0; i < path.length - 1; i++) {
     const pair = await publicClient.readContract({
       address: RING.factory,
       abi: factoryAbi,
+      blockNumber,
       functionName: 'getPair',
       args: [path[i], path[i + 1]],
     });
     if (pair === zeroAddress) throw new Error(`No Ring Swap pair for ${path[i]} / ${path[i + 1]}`);
+    if (reportedPools && getAddress(reportedPools[i]) !== getAddress(pair)) {
+      throw new Error('Quoted pool is not the registered Ring pair');
+    }
   }
+}
+
+// Check a reported aggregator leg against Ring's factories, independently of its execution router.
+export async function verifyRingV2Leg(
+  underlyings: readonly Address[],
+  reportedPools: readonly Address[]
+) {
+  await checkRpcChain();
+  const blockNumber = await publicClient.getBlockNumber();
+  await requireCode([RING.factory, RING.fewFactory], blockNumber);
+  const path = await Promise.all(underlyings.map((token) => canonicalFewToken(token, blockNumber)));
+  await assertCanonicalPath(path, reportedPools, blockNumber);
+  return path;
 }
 
 /** Quote an exact-input swap between two underlying tokens through a direct pair. */
@@ -178,12 +276,16 @@ export async function quoteExactIn(
 ) {
   if (amountIn <= 0n) throw new Error('amountIn must be positive');
   if (slippageBps < 0n || slippageBps > 500n) throw new Error('slippageBps must be 0-500');
-  await verifyDeployment();
-  const path = [await canonicalFewToken(tokenIn), await canonicalFewToken(tokenOut)];
-  await assertCanonicalPath(path);
+  const blockNumber = await verifyDeployment();
+  const path = [
+    await canonicalFewToken(tokenIn, blockNumber),
+    await canonicalFewToken(tokenOut, blockNumber),
+  ];
+  await assertCanonicalPath(path, undefined, blockNumber);
   const amounts = await publicClient.readContract({
     address: RING.router,
     abi: routerAbi,
+    blockNumber,
     functionName: 'getAmountsOut',
     args: [amountIn, path],
   });
@@ -192,6 +294,7 @@ export async function quoteExactIn(
   const payable = await publicClient.readContract({
     address: tokenOut,
     abi: erc20Abi,
+    blockNumber,
     functionName: 'balanceOf',
     args: [path[path.length - 1]],
   });
@@ -200,6 +303,9 @@ export async function quoteExactIn(
   const amountOutMin = (quotedOut * (10_000n - slippageBps)) / 10_000n;
   if (amountOutMin === 0n) throw new Error('Minimum output rounds to zero');
   return {
+    blockNumber,
+    chainId: RING.chain.id,
+    router: RING.router,
     path,
     quotedOut,
     amountIn,
@@ -216,14 +322,18 @@ export async function executeExactIn(
 ) {
   // Pass only the confirmed result of quoteExactIn, never a quote from request JSON.
   const { tokenIn, amountIn } = quote;
-  await verifyDeployment();
+  if (quote.chainId !== RING.chain.id || quote.router !== RING.router) {
+    throw new Error('Quote belongs to a different chain or router');
+  }
+  const approvalBlock = await verifyDeployment();
+  await assertCanonicalPath(quote.path, undefined, approvalBlock);
   if (getAddress(recipient) === zeroAddress) throw new Error('Invalid recipient');
   if (quote.deadline <= BigInt(Math.floor(Date.now() / 1000))) throw new Error('Quote expired');
   const account = privateKeyToAccount(process.env.PRIVATE_KEY as `0x${string}`);
   const walletClient = createWalletClient({
     account,
-    chain: mainnet,
-    transport: http(process.env.RPC_URL),
+    chain: RING.chain,
+    transport: http(rpcUrl),
   });
 
   const allowance = await publicClient.readContract({
@@ -254,6 +364,8 @@ export async function executeExactIn(
     }
   }
 
+  // An approval may have been mined since quoting. Keep the confirmed minimum and deadline.
+  await assertCanonicalPath(quote.path);
   const { request } = await publicClient.simulateContract({
     account,
     address: RING.router,
@@ -331,8 +443,11 @@ curl -s "https://api.paraswap.io/prices?srcToken=0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeE
 
 Aggregator rules:
 
+- Before requesting a Ring-only quote, check the chain and map the intended underlying endpoints through its official FewFactory. A zero wrapper rules out a Ring v2 endpoint for that token. Do not substitute the underlying or another chain’s wrapper. A separate unrestricted aggregator quote can still be compared for non-Ring liquidity.
+- After quoting, check the actual split and intermediate hops returned. On each claimed Ring v2 hop, a zero wrapper or a zero pair rules that hop out. Reject that route; rerun the comparison if another route is needed. A quote from a source-filtered request cannot override these reads.
+
 - A source filter is a request, not a guarantee. Both APIs return a route even when Ring is unavailable: Velora v5 ignores `includeDEXS` outright, and an unknown source name is dropped silently. Read the response and confirm every leg's exchange is the Ring source (`ringswap` for KyberSwap, `ringv2` for Velora) before calling it a Ring route.
-- The user supplies underlying assets. On a Ring v2 leg the execution route handles wrapping and redemption. For each claimed Ring v2 hop, resolve its underlying assets with the same-chain `FewFactory.getWrappedToken`, then compare `Factory.getPair(fwA, fwB)` to the reported pool. A source label alone cannot establish pool identity. If the API omits the hop details, report Ring participation as unverified. Check the underlying balance of the leg's output wrapper against that leg's quoted output.
+- The routing integration handles wrapping and redemption; the user supplies underlying assets. For a reported Ring v2 leg, call `verifyRingV2Leg(underlyings, reportedPools)` with the leg’s ordered assets and pool addresses. It checks the chain, resolves each wrapper and compares each pool with the factory. Stop on a zero mapping or a mismatched pool. Compare the underlying balance of the leg's final wrapper with the amount to be redeemed. If hop data is absent, mark Ring participation unverified.
 - Build with the aggregator's documented endpoint. Compare the transaction target and ERC-20 allowance spender separately with the aggregator's official deployment for that chain and API version. Extract the input, minimum output, recipient and any deadline from the built transaction and compare them with the accepted quote. Stop if the intended recipient, spending limit or minimum received cannot be verified.
 - Apply rules 4–6 above: exact approvals, slippage limit, simulation, explicit user confirmation. Simulation also catches a Ring Swap leg whose output exceeds the FewToken's underlying balance (rule 8).
 - Coverage changes and is pair-dependent. Re-run the Ring-only query for the exact token pair before telling a user that Ring liquidity is reachable on a chain.

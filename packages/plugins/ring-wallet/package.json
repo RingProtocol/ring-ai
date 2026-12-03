@@ -1,6 +1,6 @@
 {
   "name": "@ringprotocol/ring-wallet",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "private": true,
   "description": "AI-powered guidance for integrating DApps with Ring Wallet",
   "author": {

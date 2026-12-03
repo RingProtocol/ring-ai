@@ -42,6 +42,16 @@ Content-Security-Policy: frame-ancestors 'self' https://wallet.ring.exchange
 
 Use the trusted wallet origin for the chosen environment. A meta tag cannot set `frame-ancestors`. Inspect the final response after redirects for additional CSP headers: each enforced policy must permit the parent. `X-Frame-Options: DENY` blocks framing, and `SAMEORIGIN` alone blocks a cross-origin wallet. Modern browsers give enforced `frame-ancestors` precedence. If a conflicting X-Frame-Options fallback causes the refusal, remove it on the embeddable route while keeping the explicit ancestor allowlist and the protections on other pages. See [CSP Level 3](https://www.w3.org/TR/CSP3/#frame-ancestors-and-frame-options).
 
+### Inspect the response the browser enforces
+
+Use the Network panel on the registered page after redirects. Report-only policies do not enforce the ancestor allowlist. Inspect the full header name and value. For example, a minimal response for a self-hosted SDK and an otherwise static page could contain:
+
+```http
+Content-Security-Policy: script-src 'self'; frame-ancestors 'self' https://wallet.ring.exchange
+```
+
+For a verified wallet-hosted script, add its origin to the effective script source list. Keep the DApp's own nonce or hash policy, including the nonce on a Next.js Script if required. A second, more restrictive CSP header still applies. A working frame with a missing provider points to the SDK request, load order or connector; changing frame permissions alone cannot fix that.
+
 ## Verify provider discovery
 
 The SDK exposes an EIP-1193 provider. In the wallet iframe it sets `window.ethereum` to its provider (`isRingWallet === true`); when opened standalone it preserves an existing injected provider, otherwise it sets its own. An installed provider by itself does not establish a connection with a wallet parent.
@@ -58,6 +68,8 @@ Follow the browser's load order so that a working registration or script request
 | DApp listed, iframe blank                    | Network panel, final **HTML document** after redirects                                        | The registered page loads under the wallet origin, and each enforced `frame-ancestors` permits it. Inspect CSP and `X-Frame-Options` from both origin and CDN. |
 | Page visible, wallet missing                 | Network panel, **SDK script**, then the DApp frame's console                                  | Verify HTTP 200, JavaScript content, permitted script source and loading before the connector. A 200 HTML fallback cannot initialize the SDK.                  |
 | SDK loaded, connector selects another wallet | Inspect the EIP-6963 announcement from **inside the DApp frame**                              | Check the announced provider and the provider selected by the connector. Verify that the same page opened standalone preserves an existing extension.          |
+
+For a handoff, record the registered URL, SDK build and delivery origin, the HTML or Next.js entry point that loads it, the effective response headers, and the observed provider in embedded and standalone contexts. Mark unobserved results as pending. This lets the next developer reproduce a blank frame separately from a connector failure.
 
 Use the read-only discovery snippet in the reference before requesting accounts. If a build announces and then throws during startup (for example at `console.dbg`), obtain a supported build and repeat the check. Once the page and provider work, use a test account to check the connect prompt, cancellation handling and chain-change events.
 

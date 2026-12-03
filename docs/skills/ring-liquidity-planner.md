@@ -39,7 +39,7 @@ This skill helps you:
 | Pool tokens   | FewTokens; the Ring app wraps and unwraps the underlying tokens |
 | Deposit ratio | Must match the pool's current reserves                          |
 
-The plan shows the pair address and a copyable creation URL. For a new pair, confirm the proposed opening price before generating the link. Pool share and fee estimates for existing pairs use reserve and volume data. The skill includes a worked example with different token decimals. After a new pool's opening price is confirmed, it checks the pair again in case another depositor has funded it.
+If the pair lookup is unavailable, supply a trusted read-only RPC or a snapshot with a block number before requesting a creation link. The plan shows the pair address and a copyable creation URL. For a new pair, confirm the proposed opening price before generating the link. Pool share and fee estimates for existing pairs use reserve and volume data. The skill includes a worked example with different token decimals. After a new pool's opening price is confirmed, it checks the pair again in case another depositor has funded it.
 
 ## Impermanent Loss
 
