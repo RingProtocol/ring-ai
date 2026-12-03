@@ -49,7 +49,8 @@ block() {
 # 1) Fast path: the whole command is exactly one open/xdg-open with one quoted
 #    app.ring.exchange URL. The host is anchored so only "/..." or end-of-URL
 #    may follow it.
-URL_CHARS='[A-Za-z0-9._~:/?#&=%+,-]'
+# The quoted Uniswap LP query embeds JSON objects with literal braces.
+URL_CHARS='[A-Za-z0-9._~:/?#&=%+,{}-]'
 ALLOWED_RE="^(open|xdg-open)[[:space:]]+(\"https://app\\.(ring\\.exchange|uniswap\\.org)(/${URL_CHARS}*)?\"|'https://app\\.(ring\\.exchange|uniswap\\.org)(/${URL_CHARS}*)?')[[:space:]]*$"
 if [[ $COMMAND =~ $ALLOWED_RE ]]; then
   exit 0

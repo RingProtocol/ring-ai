@@ -49,7 +49,7 @@
     },
     "packages/plugins/ring-trading": {
       "name": "@ring/ring-trading",
-      "version": "2.1.0",
+      "version": "2.1.1",
     },
     "packages/plugins/ring-wallet": {
       "name": "@ringprotocol/ring-wallet",

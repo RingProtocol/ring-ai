@@ -19,6 +19,8 @@ run() {
   fi
 }
 
+# Full liquidity-planner example with literal JSON braces inside the quoted URL.
+run allow 'xdg-open "https://app.uniswap.org/positions/create?currencyA=NATIVE&currencyB=0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913&chain=base&fee={%22feeAmount%22:3000,%22tickSpacing%22:60,%22isDynamic%22:false}&priceRangeState={%22priceInverted%22:false,%22fullRange%22:false,%22minPrice%22:%222800%22,%22maxPrice%22:%223600%22,%22initialPrice%22:%22%22,%22inputMode%22:%22price%22}&depositState={%22exactField%22:%22TOKEN0%22,%22exactAmounts%22:{%22TOKEN0%22:%221%22}}&step=1"'
 run allow 'open "https://app.uniswap.org/swap?chain=base&inputCurrency=NATIVE"'
 run allow 'xdg-open "https://app.uniswap.org/positions/create/v4"'
 run allow 'open "https://app.ring.exchange/#/swap?chain=ethereum&inputCurrency=0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48&outputCurrency=NATIVE&value=1000&field=INPUT"'

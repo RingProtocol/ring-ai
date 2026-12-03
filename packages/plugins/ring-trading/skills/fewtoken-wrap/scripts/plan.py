@@ -6,7 +6,6 @@ import os
 import re
 import subprocess
 import sys
-import urllib.request
 
 # Ring docs c1d9dbf, contracts/v2/deployments.md. Never take a factory from input.
 CHAINS = {
@@ -64,14 +63,14 @@ class Snapshot:
         self.block = self.rpc("eth_getBlockByNumber", ["latest", False])
 
     def rpc(self, method, params):
-        request = urllib.request.Request(self.url, headers={"Content-Type": "application/json"},
-                                         data=json.dumps({"jsonrpc": "2.0", "id": 1, "method": method,
-                                                          "params": params}).encode())
-        with urllib.request.urlopen(request, timeout=20) as response:
-            payload = json.load(response)
-        if "result" not in payload or payload["result"] is None:
-            raise PlanError(f"{method} failed or reverted")
-        return payload["result"]
+        # --raw preserves JSON types in the positional parameter array (e.g. false).
+        try:
+            result = json.loads(cast("rpc", "--rpc-url", self.url, "--raw", method, json.dumps(params)))
+        except (subprocess.SubprocessError, ValueError) as error:
+            raise PlanError(f"{method} failed or reverted") from error
+        if result is None:
+            raise PlanError(f"{method} returned no result")
+        return result
 
     def require_code(self, target):
         code = self.rpc("eth_getCode", [target, self.block["number"]])
@@ -155,7 +154,7 @@ def plan(args):
     if not needs_approval:
         result = rpc.rpc("eth_call", [{"from": sender, "to": wrapper, "data": transactions[-1]["data"]},
                                       rpc.block["number"]])
-        if result.lower() != f"0x{units:064x}":
+        if not isinstance(result, str) or result.lower() != f"0x{units:064x}":
             raise PlanError("Wrapper simulation returned unexpected raw amount")
     if rpc.rpc("eth_getBlockByNumber", [rpc.block["number"], False])["hash"] != rpc.block["hash"]:
         raise PlanError("Block changed during planning")

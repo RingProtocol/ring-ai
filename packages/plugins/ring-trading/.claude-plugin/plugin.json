@@ -1,6 +1,6 @@
 {
   "name": "ring-trading",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "description": "Integrate Ring Swap with canonical FewToken validation and prepare unsigned FewToken wrapping and redemption calls",
   "author": {
     "name": "Ring Protocol",

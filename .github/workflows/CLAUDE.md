@@ -183,3 +183,7 @@ All workflows follow security best practices:
 - [Bullfrog](https://github.com/bullfrogsec/bullfrog) security scanning on all jobs
 - Concurrency groups prevent duplicate runs
 - Minimal required permissions per job
+
+## Privileged Ring review workflows
+
+The legacy external review workflow was removed upstream. Before restoring any privileged review entry point, independently review the reusable workflow and check repository write access for the original actor, rerun actor and source author. Limit the job to open, same-repository pull requests, including manual and comment triggers.

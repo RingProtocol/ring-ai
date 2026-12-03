@@ -2,7 +2,7 @@
 
 ## FewToken wrapping
 
-Use `/ring-trading:fewtoken-wrap` to plan an ERC-20 wrap or redemption. The bundled `skills/fewtoken-wrap/scripts/plan.py` checks the chain, registered wrapper, balances and allowance before returning unsigned calls.
+Use `/ring-trading:fewtoken-wrap` to plan an ERC-20 wrap or redemption. The bundled `skills/fewtoken-wrap/scripts/plan.py` checks the chain, registered wrapper, balances and allowance before returning unsigned calls. The offline test target exercises plan construction without Foundry. The fork target requires Foundry and checks the real ABI.
 
 ## Overview
 

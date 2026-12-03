@@ -4,7 +4,7 @@ Trade against Ring Swap liquidity from apps, scripts, AI agents, and smart contr
 
 ## FewToken wrapping
 
-Use `/ring-trading:fewtoken-wrap` to plan an ERC-20 wrap or redemption. The bundled `skills/fewtoken-wrap/scripts/plan.py` checks the chain, registered wrapper, balances and allowance before returning unsigned calls.
+Use `/ring-trading:fewtoken-wrap` to plan an ERC-20 wrap or redemption. The bundled `skills/fewtoken-wrap/scripts/plan.py` checks the chain, registered wrapper, balances and allowance before returning unsigned calls. The planner uses Foundry `cast rpc` for reads from the selected network.
 
 ## Installation
 

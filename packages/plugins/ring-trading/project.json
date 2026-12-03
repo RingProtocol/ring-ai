@@ -20,13 +20,15 @@
     "test": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "python3 packages/plugins/ring-trading/tests/test_plan.py"
+        "command": "python3 packages/plugins/ring-trading/tests/test_plan.py",
+        "forwardAllArgs": false
       }
     },
     "test-fork": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "python3 packages/plugins/ring-trading/tests/test_fork.py"
+        "command": "python3 packages/plugins/ring-trading/tests/test_fork.py",
+        "forwardAllArgs": false
       }
     }
   }
