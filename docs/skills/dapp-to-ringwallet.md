@@ -23,15 +23,17 @@ Or describe your requirements naturally:
 
 This skill helps you:
 
-- **Add SDK initialization**: Inject `https://wallet.ring.exchange/dappsdk.js` before app scripts so EIP-1193 and EIP-6963 are available early
-- **Configure CSP script source**: Ensure `script-src` allows the Ring Wallet SDK domain
+- **Add SDK initialization**: Load a pinned copy of `/dappsdk.js` or a verified wallet-hosted build before app scripts so EIP-1193 and EIP-6963 are available early
+- **Configure CSP script source**: Allow the chosen SDK source in the script policy
 - **Enable iframe embedding**: Add `frame-ancestors 'self' https://wallet.ring.exchange` through HTTP response headers
 - **Fix deployment headers**: Update Vercel, Netlify, or equivalent deployment config for CSP compatibility
 - **Remove blocking headers**: Replace `X-Frame-Options` restrictions with CSP `frame-ancestors`
 
 ## Required Changes
 
-Both changes are mandatory:
+Register the DApp name, URL and 256×256 logo with the wallet team to get a test key. For Next.js, load the SDK before hydration in the root layout or custom document.
+
+The DApp needs these changes:
 
 1. **Load `dappsdk.js` in HTML `<head>`** before app bundle scripts
 2. **Set CSP correctly** for both `script-src` and `frame-ancestors`

@@ -15,7 +15,7 @@ Plan a swap, check Ring Swap liquidity on-chain, and hand the user a deep link t
 
 > **Runtime Compatibility:** This skill uses `AskUserQuestion` for interactive prompts. If `AskUserQuestion` is not available, collect the same parameters in conversation.
 
-Shared data: `../../references/chains.md` (chains, `chain` URL values, RPC URLs, Ring Swap contracts, token addresses, read-only call templates).
+Shared data: `references/chains.md` (chains, `chain` URL values, RPC URLs, Ring Swap contracts, token addresses, read-only call templates).
 
 ## Scope
 
@@ -68,7 +68,7 @@ Before using any value in a command or URL:
 ### Step 3: Resolve Token Addresses
 
 1. Native token (ETH, BNB, HYPE): use `NATIVE` in the link and the wrapped-native token for on-chain checks.
-2. Known symbols: use the tables in `../../references/chains.md`.
+2. Known symbols: use the tables in `references/chains.md`.
 3. A user-provided address: confirm it is a contract (`eth_getCode` is not `0x`) and read `decimals()` and `symbol()` on-chain.
 4. A symbol you cannot resolve from the tables: ask the user for the contract address. Do not guess from search results.
 
@@ -76,7 +76,7 @@ Before using any value in a command or URL:
 
 ### Step 4: Check Ring Swap Liquidity (Read-Only)
 
-Use the read-only templates in `../../references/chains.md`.
+Use the read-only templates in `references/chains.md`.
 
 1. `fwIn = FewFactory.getWrappedToken(tokenIn)` and `fwOut = FewFactory.getWrappedToken(tokenOut)` (wrapped-native address for `NATIVE`).
    - Zero address: Ring Swap cannot trade that token. Tell the user; the Ring app may still find another route, so the link remains usable, but no Ring Swap estimate is available.
@@ -98,8 +98,8 @@ Use the read-only templates in `../../references/chains.md`.
 
    For `NATIVE` output, read the wrapped-native token's balance of its FewToken. If the balance is below the quoted output, a Ring Swap route for this amount reverts. Tell the user the most Ring Swap can pay in that token right now, suggest a smaller amount, and do not present the estimate as executable. The Ring app may still show a quote for the trade; if it routes through Ring Swap, the transaction fails.
 
-5. Estimate price impact from the pair's mid price (`getReserves()`, mapped to tokens with `token0()`): `impact = 1 − quotedOut / (amountIn × midPrice × 0.997)`. The `0.997` removes the 0.30% swap fee, which every Ring Swap trade pays on top of price impact.
-6. Optional USD context from DefiLlama: `https://coins.llama.fi/prices/current/{defillamaKey}:{address}` (keys in `../../references/chains.md`).
+5. For each hop, map the reserves through `token0()` and compute the output/input reserve ratio in matching units. Multiply the ratios for the route mid price. Estimate price impact excluding fees as `1 − quotedOut / (amountIn × routeMidPrice × 0.997^hopCount)` (the exponent is mathematical notation). Each hop charges 0.30%. Without the reserves, leave impact unknown.
+6. Optional USD context from DefiLlama: `https://coins.llama.fi/prices/current/{defillamaKey}:{address}` (keys in `references/chains.md`).
 
 | Price impact | Action                                                                |
 | ------------ | --------------------------------------------------------------------- |
@@ -129,7 +129,9 @@ https://app.ring.exchange/#/swap?chain={chain}&inputCurrency={input}&outputCurre
 
 ### Step 6: Present the Plan and Open the Link
 
-Show a summary, then the link, then open it.
+Report the source of each result (supplied snapshot or your own read, with block when known). Identify the route by the canonical wrappers from `FewFactory.getWrappedToken` and the pair returned by `Factory.getPair` for each hop. Show the last amount from `Router.getAmountsOut` in output-token units and whether the underlying balance of the final wrapper covers it. When a read is missing, name the outstanding check and leave the estimate or payout unconfirmed. A link can still open the app for a fresh quote, subject to the confirmation rules above.
+
+Show the summary followed by the visible URL.
 
 ```markdown
 ## Swap Summary
@@ -146,7 +148,7 @@ Show a summary, then the link, then open it.
 - The Ring app chooses the final route and shows the exact quote before you sign.
 - Default slippage in the app is set by the app; review it before confirming.
 
-[Open in Ring](https://app.ring.exchange/#/swap?chain=ethereum&inputCurrency=0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48&outputCurrency=NATIVE&value=1000&field=INPUT)
+<https://app.ring.exchange/#/swap?chain=ethereum&inputCurrency=0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48&outputCurrency=NATIVE&value=1000&field=INPUT>
 ```
 
 Open only `https://app.ring.exchange/` URLs:
@@ -158,7 +160,7 @@ open "https://app.ring.exchange/#/swap?chain=ethereum&inputCurrency=0xA0b86991c6
 xdg-open "https://app.ring.exchange/#/swap?chain=ethereum&inputCurrency=0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48&outputCurrency=NATIVE&value=1000&field=INPUT"
 ```
 
-If opening fails (SSH, container, headless), show the full URL so the user can copy it.
+Keep the full URL visible and copyable even when the client can open it.
 
 ## Important Considerations
 
@@ -170,7 +172,7 @@ If opening fails (SSH, container, headless), show the full URL so the user can c
 
 ## Additional Resources
 
-- `../../references/chains.md`: chains, contracts, token tables, read-only call templates
+- `references/chains.md`: chains, contracts, token tables, read-only call templates
 - `references/data-providers.md`: where Ring Swap data comes from and what each source can and cannot tell you
 - [Ring Pool Explorer](https://app.ring.exchange/#/explore/pools)
 - [Ring docs](https://docs.ring.exchange)

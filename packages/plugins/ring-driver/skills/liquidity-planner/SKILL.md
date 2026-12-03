@@ -15,11 +15,11 @@ Plan a Ring Swap liquidity position and hand the user a deep link that opens pos
 
 > **Runtime Compatibility:** This skill uses `AskUserQuestion` for interactive prompts. If `AskUserQuestion` is not available, collect the same parameters in conversation.
 
-Shared data: `../../references/chains.md` (chains, `chain` URL values, RPC URLs, Ring Swap contracts, token addresses, read-only call templates).
+Shared data: `references/chains.md` (chains, `chain` URL values, RPC URLs, Ring Swap contracts, token addresses, read-only call templates).
 
 ## How Ring Swap Positions Work
 
-- Ring Swap is a constant-product AMM (Uniswap V2 math). Every position is **full range**; there is no price range or fee tier to choose. The swap fee is **0.30%**, paid to liquidity providers pro rata.
+- Ring Swap is a constant-product AMM (Uniswap V2 math). Every position is **full range**; there is no price range or fee tier to choose. Each swap pays a **0.30%** fee into the pool. LPs share fee growth in proportion to their position, subject to any active protocol fee.
 - Pairs hold **FewTokens**. The Ring app wraps the user's underlying tokens (USDC, WETH, ...) into FewTokens when adding liquidity and unwraps them when removing it.
 - Deposits must match the pool's current reserve ratio. The user enters one amount and the app computes the other.
 - LP tokens represent the position. Removing liquidity returns both tokens at the then-current ratio plus accumulated fees.
@@ -67,7 +67,7 @@ If anything is missing, ask with `AskUserQuestion`:
 ### Step 3: Resolve Tokens
 
 1. Native token: `NATIVE` in the link; wrapped-native address for on-chain checks.
-2. Known symbols: tables in `../../references/chains.md`.
+2. Known symbols: tables in `references/chains.md`.
 3. User-provided address: confirm it is a contract and read `decimals()` and `symbol()` on-chain.
 4. Unresolved symbol: ask the user for the address; do not guess from search results.
 
@@ -75,14 +75,16 @@ If an address came from anywhere other than the user or the tables, label it `We
 
 ### Step 4: Check the Pair On-Chain (Read-Only)
 
-Use the templates in `../../references/chains.md`.
+Use the templates in `references/chains.md`.
 
 1. `fwA = FewFactory.getWrappedToken(tokenA)`, `fwB = FewFactory.getWrappedToken(tokenB)`. A zero address means Ring Swap cannot hold that token; stop and tell the user.
 2. `pair = Factory.getPair(fwA, fwB)`.
    - **Pair exists:** read `getReserves()`, `token0()`, and `totalSupply()`.
    - **No pair:** the first deposit creates the pair and **sets its initial price**. Warn that a deposit at a ratio different from the market price is immediately arbitraged at the depositor's expense, and get explicit confirmation before continuing.
 3. Only describe a pair as a Ring Swap pool if both FewTokens came from step 1. Factory pairs are permissionless and are not listing signals.
-4. Read the underlying held by each FewToken contract: `tokenA.balanceOf(fwA)` and `tokenB.balanceOf(fwB)` (template in `../../references/chains.md`). A deposit adds to these balances, and every holder of the FewToken withdraws from them. Report them next to the pair's reserves. If a balance is smaller than the pair's reserve of that token, tell the user that withdrawals depend on that shared balance and revert once other holders have withdrawn it.
+4. Read the underlying held by each FewToken contract: `tokenA.balanceOf(fwA)` and `tokenB.balanceOf(fwB)` (template in `references/chains.md`). A deposit adds to these balances, and every holder of the FewToken withdraws from them. Report them next to the pair's reserves. If a balance is smaller than the pair's reserve of that token, tell the user that withdrawals depend on that shared balance and revert once other holders have withdrawn it.
+
+Describe the pair result in the plan: give the address from `Factory.getPair` and its canonical wrappers, or say that the lookup returned zero. Identify user-supplied snapshots as such. If reads are unavailable, report which checks remain open.
 
 ### Step 5: Size the Position
 
@@ -90,7 +92,7 @@ With reserves `rA`, `rB` (raw units, mapped through `token0()`):
 
 - Required amount of B for amount A: `amountB = amountA × rB / rA`.
 - Pool share after deposit: `share ≈ amountA / (rA + amountA)`.
-- Pool value: reserves × underlying USD prices from DefiLlama (`https://coins.llama.fi/prices/current/{defillamaKey}:{address}`; keys in `../../references/chains.md`).
+- Pool value: reserves × underlying USD prices from DefiLlama (`https://coins.llama.fi/prices/current/{defillamaKey}:{address}`; keys in `references/chains.md`).
 
 ### Step 6: Estimate Fee Income (Historical, Optional)
 
@@ -106,9 +108,11 @@ cast logs --from-block $((latest - 7200)) --to-block "$latest" --address "$pair"
 
 Sum `amount0In` and `amount1In` from the event data, value them in USD, and compute:
 
-- Daily LP fees ≈ 24h volume × 0.30%.
-- User's daily fees ≈ daily LP fees × share.
-- Fee APR ≈ daily LP fees × 365 / pool value.
+- Gross daily pool fees ≈ 24h volume × 0.30%.
+- Gross fees attributable to the position ≈ gross daily pool fees × share.
+- Annualized gross fee rate ≈ gross daily pool fees × 365 / pool value.
+
+Check the deployed factory's `feeTo()` before quoting net LP earnings. Where protocol fees are enabled, the pair can mint LP tokens to the fee recipient on mint or burn, diluting existing shares. If that state or the sampled volume is unavailable, label the gross estimate or leave earnings unknown.
 
 Label the result as **historical, not a forecast**. If the RPC rejects the block range, query smaller ranges or skip this step.
 
@@ -125,6 +129,10 @@ For a price change ratio `r` between the two tokens, a full-range constant-produ
 | 5× or 0.2×                             | −25.5%           |
 
 Fees offset impermanent loss only if accumulated fees exceed it. Stablecoin pairs have low impermanent loss while both tokens hold their peg, and large losses if one depegs.
+
+When a user requests a range or fee tier, explain the full-range, fixed-fee alternative and how that changes their exposure. Give an impermanent-loss scenario from the table. Ask for a deposit amount if needed, and explain which reserves set the matching deposit and pool share. Historical fee income also needs observed volume. Leave each estimate pending until its inputs are available.
+
+For a new pair, there is no reserve ratio or trading history. The user's proposed deposits set the opening ratio, in human-readable units. Compare it with the market ratio and explain both the immediate arbitrage risk and subsequent full-range impermanent loss. Ask the user to confirm the initial price before generating or opening a creation link.
 
 ### Step 8: Generate the Deep Link
 
@@ -152,6 +160,7 @@ https://app.ring.exchange/#/positions/create/fewv2?chain={chain}&currencyA={toke
 | ------------------------ | ---------------------------------------- |
 | Chain                    | Ethereum                                 |
 | Pair                     | ETH / USDC (Ring reference table)        |
+| Factory lookup           | Existing pair: show the returned address |
 | Deposit                  | 1 ETH + ~2,045 USDC (current pool ratio) |
 | Pool share after deposit | ~0.017%                                  |
 | Swap fee                 | 0.30%, full range                        |
@@ -164,7 +173,7 @@ https://app.ring.exchange/#/positions/create/fewv2?chain={chain}&currencyA={toke
 - Withdrawals are paid from the WETH and USDC held by the FewToken contracts, a balance shared with every other holder
 - Fee income varies with trading volume
 
-[Open in Ring](https://app.ring.exchange/#/positions/create/fewv2?chain=ethereum&currencyA=NATIVE&currencyB=0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48)
+<https://app.ring.exchange/#/positions/create/fewv2?chain=ethereum&currencyA=NATIVE&currencyB=0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48>
 ```
 
 Open only `https://app.ring.exchange/` URLs:
@@ -176,7 +185,7 @@ open "https://app.ring.exchange/#/positions/create/fewv2?chain=ethereum&currency
 xdg-open "https://app.ring.exchange/#/positions/create/fewv2?chain=ethereum&currencyA=NATIVE&currencyB=0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48"
 ```
 
-If opening fails, show the full URL so the user can copy it.
+Keep the full URL visible and copyable even when the client can open it.
 
 ## Important Considerations
 
@@ -188,7 +197,7 @@ If opening fails, show the full URL so the user can copy it.
 
 ## Additional Resources
 
-- `../../references/chains.md`: chains, contracts, token tables, read-only call templates
+- `references/chains.md`: chains, contracts, token tables, read-only call templates
 - [Ring Pool Explorer](https://app.ring.exchange/#/explore/pools)
 - [Ring Swap pools by network](https://docs.ring.exchange/contracts/v2/pools)
 - [Ring docs](https://docs.ring.exchange)

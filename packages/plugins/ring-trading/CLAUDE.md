@@ -8,7 +8,7 @@ Use `/ring-trading:fewtoken-wrap` to plan an ERC-20 wrap or redemption. The bund
 
 This plugin helps developers and AI agents trade against Ring Swap liquidity: through aggregators that already route Ring Swap, through the Ring Swap Router, through the Ring v2 SDK, or from Solidity contracts.
 
-Ring Swap is a Uniswap V2-compatible AMM whose pairs hold FewTokens (1:1 wrappers created by `FewFactory`). Every integration path must apply the canonical FewToken check: `FewFactory.getWrappedToken(IFewWrappedToken(candidate).token()) == candidate`.
+Ring Swap is a Uniswap V2-compatible AMM whose pairs hold FewTokens (1:1 wrappers created by `FewFactory`). Before identifying a pool as Ring v2 liquidity, verify its factory pair address and apply the canonical FewToken check: `FewFactory.getWrappedToken(IFewWrappedToken(candidate).token()) == candidate`.
 
 ## Plugin Components
 

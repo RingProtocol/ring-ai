@@ -35,9 +35,11 @@ This skill helps you:
 | Topic         | Ring Swap                                                       |
 | ------------- | --------------------------------------------------------------- |
 | Range         | Full range only; no price range to choose                       |
-| Fee           | 0.30%, paid to liquidity providers pro rata                     |
+| Fee           | 0.30% per swap, before any protocol fee                         |
 | Pool tokens   | FewTokens; the Ring app wraps and unwraps the underlying tokens |
 | Deposit ratio | Must match the pool's current reserves                          |
+
+The plan shows the pair address and a copyable creation URL. For a new pair, confirm the proposed opening price before generating the link. Pool share and fee estimates for existing pairs use reserve and volume data.
 
 ## Impermanent Loss
 

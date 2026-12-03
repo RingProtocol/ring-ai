@@ -16,14 +16,14 @@ You will receive an **API Key** (UUID) for testing.
 
 ## 2. Integrate the SDK
 
-**Single source of truth:** The SDK is maintained in this repo as **`public/dappsdk.js`** (served at `/dappsdk.js` when the wallet is deployed). All injection and path references in code go through `src/server/dappsdk.ts`. When you change the SDK, only edit `public/dappsdk.js`.
+**Single source of truth:** The SDK is maintained in the Ring Wallet project as **`public/dappsdk.js`** (served at `/dappsdk.js` when the wallet is deployed). All injection and path references in code go through `src/server/dappsdk.ts`. Use a pinned SDK build from the wallet team.
 
 ### 2.1 Add `dappsdk.js` to your project
 
 You can either **self-host** the SDK or **load it from Ring Wallet**. Self-hosting is recommended so your DApp does not depend on the wallet server at runtime.
 
 **Option A — Self-host (recommended)**  
-Copy **`public/dappsdk.js`** from this repo into your DApp’s static/public directory, then use `src="/dappsdk.js"` in the script tag.
+Copy **`public/dappsdk.js`** from the wallet project into your DApp’s static/public directory, then use `src="/dappsdk.js"` in the script tag.
 
 | Framework   | Location                    |
 | ----------- | --------------------------- |
@@ -33,7 +33,7 @@ Copy **`public/dappsdk.js`** from this repo into your DApp’s static/public dir
 | Vue (Vite)  | `public/dappsdk.js`         |
 
 **Option B — Load from Ring Wallet**  
-Use the script URL from the wallet host (e.g. `https://wallet.ring.exchange/dappsdk.js`). You always get the latest SDK, but your DApp depends on that origin being available and you must allow it in CSP (see §2.3).
+Use the script URL from the wallet host (e.g. `https://wallet.ring.exchange/dappsdk.js`). Check that the URL serves JavaScript with HTTP 200 before relying on it. Allow the verified origin in CSP (see §2.3).
 
 ### 2.2 Add the script tag
 
@@ -58,11 +58,13 @@ Use the script URL from the wallet host (e.g. `https://wallet.ring.exchange/dapp
 **Next.js (App Router)** — `app/layout.tsx` (use the full Ring Wallet URL if you chose Option B):
 
 ```tsx
+import Script from 'next/script';
+
 export default function RootLayout({ children }) {
   return (
     <html>
       <head>
-        <script src="/dappsdk.js" />
+        <Script src="/dappsdk.js" strategy="beforeInteractive" />
       </head>
       <body>{children}</body>
     </html>
@@ -73,13 +75,14 @@ export default function RootLayout({ children }) {
 **Next.js (Pages Router)** — `pages/_document.tsx`:
 
 ```tsx
+import Script from 'next/script';
 import { Html, Head, Main, NextScript } from 'next/document';
 
 export default function Document() {
   return (
     <Html>
       <Head>
-        <script src="/dappsdk.js" />
+        <Script src="/dappsdk.js" strategy="beforeInteractive" />
       </Head>
       <body>
         <Main />
@@ -95,7 +98,7 @@ export default function Document() {
 If your DApp uses `Content-Security-Policy` headers or meta tags, make sure the policy allows the SDK script to run. Add the following to your `script-src` directive:
 
 ```text
-script-src 'self' 'unsafe-inline';
+script-src 'self';
 ```
 
 Or if you reference the SDK from a CDN:
@@ -104,7 +107,7 @@ Or if you reference the SDK from a CDN:
 script-src 'self' https://wallet.ring.exchange
 ```
 
-If you don't have a CSP configured, no changes are needed.
+These snippets show the SDK source only. Preserve any nonces or hashes required by the app. Send an enforced HTTP `frame-ancestors` policy on the DApp page as described below.
 
 ### 2.4 What the SDK Injects
 
@@ -126,16 +129,16 @@ window.ethereum.isRingWallet; // true
 
 The SDK announces Ring Wallet via the standard EIP-6963 event mechanism, so libraries like wagmi v2+ and RainbowKit v2+ detect it automatically.
 
-| Field  | Value                    |
-| ------ | ------------------------ |
-| `name` | `"Ring Wallet"`          |
-| `rdns` | `"exchange.ring.wallet"` |
+| Field  | Value                       |
+| ------ | --------------------------- |
+| `name` | `"Ring Wallet"`             |
+| `rdns` | `"org.testring.ringwallet"` |
 
 To detect Ring Wallet specifically via EIP-6963:
 
 ```javascript
 window.addEventListener('eip6963:announceProvider', (event) => {
-  if (event.detail.info.rdns === 'exchange.ring.wallet') {
+  if (event.detail.info.rdns === 'org.testring.ringwallet') {
     const provider = event.detail.provider;
     // use provider...
   }
@@ -143,7 +146,7 @@ window.addEventListener('eip6963:announceProvider', (event) => {
 window.dispatchEvent(new Event('eip6963:requestProvider'));
 ```
 
-To check if running inside Ring Wallet:
+To check which provider is assigned to the page (this alone does not establish iframe context):
 
 ```javascript
 function isInRingWallet() {
@@ -157,13 +160,7 @@ If your DApp uses standard Ethereum libraries (wagmi, ethers.js, web3.js, Rainbo
 
 ### 2.6 X-Frame-Options (allow iframe embedding)
 
-If Ring Wallet opens your DApp directly in an iframe (the iframe `src` points to your DApp URL), and your site responds with `X-Frame-Options: DENY` or `X-Frame-Options: SAMEORIGIN`, the browser will refuse to load it and you will see an error like:
-
-```text
-Refused to display 'https://your-dapp.com/' in a frame because it set 'X-Frame-Options' to 'deny'.
-```
-
-Fix: remove/adjust that response header (common sources: Next.js `headers`, Vercel `vercel.json`, or security headers set by a reverse proxy/CDN) so the page can be embedded by Ring Wallet’s iframe.
+Send `Content-Security-Policy: frame-ancestors 'self' https://wallet.ring.exchange` on the DApp HTML response. Modern browsers honor the enforced ancestor policy over X-Frame-Options. Without an effective ancestor policy, `X-Frame-Options: DENY` blocks all frames and `SAMEORIGIN` blocks a cross-origin wallet. Inspect all headers emitted by the origin and CDN. If necessary, remove the conflicting fallback on the intended route and retain the wallet-origin allowlist.
 
 ## 3. Test
 

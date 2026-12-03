@@ -8,7 +8,13 @@ metadata:
 
 # Wrap or redeem a FewToken
 
-Ask for the chain ID, operation, input token contract, human-readable amount and sender. The recipient defaults to the sender. For a wrap, the input is the underlying ERC-20. For an unwrap, it is the FewToken. An explicit recipient receives the output. Ordinary swaps, liquidity requests and native ETH/WETH conversions use their existing skills.
+Collect the chain ID, direction and input token contract. For a wrap, the input is the underlying ERC-20. For an unwrap, it is the FewToken. Ask for missing transaction details using the same field names the planner displays:
+
+- **Amount** (`--amount`): decimal quantity in input-token units.
+- **Sender** (`--sender`): address holding the input balance. On wrap, this account grants the verified wrapper its allowance. A public address is sufficient.
+- **Recipient** (`--recipient`, optional): address to credit with the output. Omit it to credit the sender.
+
+Ordinary swaps, liquidity requests and native ETH/WETH conversions use their existing skills.
 
 Run the bundled planner with Python 3 and Foundry `cast`. Resolve the script relative to this SKILL.md. Pass each validated value as its own argument. Use a trusted RPC for the requested chain. The default public endpoints cover Ethereum (1), BNB Chain (56), HyperEVM (999) and MegaETH (4326). A trusted operator can set `FEWTOKEN_RPC_URL` for a private read endpoint or a local fork.
 

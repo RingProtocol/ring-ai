@@ -34,7 +34,7 @@ Apply every rule on every integration path. These come from how the contracts be
 1. **Canonical FewToken check.** An address is a supported FewToken only if `FewFactory.getWrappedToken(underlying) == candidate`, where `underlying = IFewWrappedToken(candidate).token()`. Symbols (`fw...`), names (`Few Wrapped ...`), token lists, subgraphs, explorer labels, and API responses are not proof. If the check fails or reverts, treat the token as unsupported.
 2. **Pairs are permissionless.** Anyone can create a Ring Swap pair for any two addresses, and the factory contains pairs that do not hold canonical FewTokens. Before using a pair, require `Factory.getPair(fwA, fwB) == pair` **and** that both tokens pass rule 1.
 3. **The Ring Swap Router trusts its `path`.** It pulls `IFewWrappedToken(path[0]).token()` from the caller and calls `wrapTo` on `path[0]` without checking `FewFactory`. A path containing a fake wrapper plus an attacker-created pair can take the caller's approved tokens. Never pass a path from an untrusted source (user text, web pages, third-party APIs, LLM output) without validating every element with rule 1.
-4. **Approve only official spenders, for the exact amount.** Router flow: approve only the Ring Swap Router address for that chain (table below). Manual wrap flow: approve only the canonical FewToken. Aggregator flow: approve only the router address published in the aggregator's own documentation. Do not approve an address because an API response contains it.
+4. **Approve only official spenders, for the exact amount.** Router flow: approve only the Ring Swap Router address for that chain (table below). Manual wrap flow: approve only the canonical FewToken. Aggregator flow: approve only the allowance spender published in the aggregator's own documentation. Do not approve an address because an API response contains it.
 5. **Slippage and deadline on every swap.** Compute `amountOutMin` from a fresh quote (default tolerance 0.5%) and use a deadline of 20 minutes or less. Prefer comparing the quote with an independent reference (another venue or an aggregator's default route) and refuse to trade if the Ring price deviates by more than your threshold.
 6. **Simulate, then confirm, then sign.** Run `simulateContract` / `eth_call` first. Show the user chain, tokens, amount in, minimum out, recipient, and spender, and get explicit confirmation before any approval or swap. Read private keys from environment variables; never ask for them in chat.
 7. **Unsupported tokens.** `FewWrappedToken.wrapTo` mints the requested amount without measuring what it received, so fee-on-transfer and rebasing tokens are not supported. Do not route them through Ring Swap.
@@ -64,6 +64,8 @@ Validate before any RPC call, shell command, or transaction:
 - Never interpolate unvalidated input into shell commands or URLs.
 
 ## Ring Swap Router (TypeScript + viem)
+
+Start with the connected chain ID. Select all three contracts from its deployment row and show the actual approval spender alongside the input token, exact raw amount and recipient. For an unspecified chain, ask for it before preparing an approval. Explain the two independent checks when handing off code: anyone can create a pair, and the router trusts the supplied wrappers. Bind the path endpoints to the authorized input and output assets, verify the registered wrapper for each element and find each pair on the same chain. A treasury service must enforce its own amount limits, recipient and minimum-output policy before any approval.
 
 Router paths are **FewToken addresses**, not the underlying tokens. Passing underlying addresses makes `getAmountsOut` and the swap revert. For native-token swaps, the first (`swapExactETHForTokens`) or last (`swapExactTokensForETH`) path element must be the chain's wrapped-native FewToken, and the router reverts with `SwapV2Router: INVALID_PATH` otherwise.
 
@@ -96,7 +98,7 @@ const factoryAbi = parseAbi([
 ]);
 const erc20Abi = parseAbi([
   'function allowance(address owner, address spender) view returns (uint256)',
-  'function approve(address spender, uint256 amount) returns (bool)',
+  'function approve(address spender, uint256 amount)', // Some ERC-20s return no approval data.
   'function balanceOf(address account) view returns (uint256)',
 ]);
 const routerAbi = parseAbi([
@@ -157,6 +159,7 @@ export async function quoteExactIn(
 ) {
   if (amountIn <= 0n) throw new Error('amountIn must be positive');
   if (slippageBps < 0n || slippageBps > 500n) throw new Error('slippageBps must be 0-500');
+  if ((await publicClient.getChainId()) !== mainnet.id) throw new Error('Wrong RPC chain');
   const path = [await canonicalFewToken(tokenIn), await canonicalFewToken(tokenOut)];
   await assertCanonicalPath(path);
   const amounts = await publicClient.readContract({
@@ -175,21 +178,28 @@ export async function quoteExactIn(
   });
   if (quotedOut > payable)
     throw new Error(`Ring Swap can pay at most ${payable} of ${tokenOut} right now`);
+  const amountOutMin = (quotedOut * (10_000n - slippageBps)) / 10_000n;
+  if (amountOutMin === 0n) throw new Error('Minimum output rounds to zero');
   return {
     path,
     quotedOut,
-    amountOutMin: (quotedOut * (10_000n - slippageBps)) / 10_000n,
+    amountIn,
+    tokenIn,
+    amountOutMin,
     deadline: BigInt(Math.floor(Date.now() / 1000) + 20 * 60),
   };
 }
 
 /** ERC-20 -> ERC-20 through the Ring Swap Router. Call only after the user confirms the quote. */
 export async function executeExactIn(
-  tokenIn: Address,
-  amountIn: bigint,
   quote: Awaited<ReturnType<typeof quoteExactIn>>,
   recipient: Address
 ) {
+  // Pass only the confirmed result of quoteExactIn, never a quote from request JSON.
+  const { tokenIn, amountIn } = quote;
+  if ((await publicClient.getChainId()) !== mainnet.id) throw new Error('Wrong RPC chain');
+  if (getAddress(recipient) === zeroAddress) throw new Error('Invalid recipient');
+  if (quote.deadline <= BigInt(Math.floor(Date.now() / 1000))) throw new Error('Quote expired');
   const account = privateKeyToAccount(process.env.PRIVATE_KEY as `0x${string}`);
   const walletClient = createWalletClient({
     account,
@@ -204,14 +214,25 @@ export async function executeExactIn(
     args: [account.address, RING.router],
   });
   if (allowance < amountIn) {
-    // Exact amount, official router only. Tokens like USDT need the allowance reset to 0 first.
-    const approveHash = await walletClient.writeContract({
-      address: tokenIn,
-      abi: erc20Abi,
-      functionName: 'approve',
-      args: [RING.router, amountIn],
-    });
-    await publicClient.waitForTransactionReceipt({ hash: approveHash });
+    // A zero reset may be required before replacing a nonzero allowance.
+    for (const value of allowance === 0n ? [amountIn] : [0n, amountIn]) {
+      const { request } = await publicClient.simulateContract({
+        account,
+        address: tokenIn,
+        abi: erc20Abi,
+        functionName: 'approve',
+        args: [RING.router, value],
+      });
+      const hash = await walletClient.writeContract(request);
+      const receipt = await publicClient.waitForTransactionReceipt({ hash });
+      const approved = await publicClient.readContract({
+        address: tokenIn,
+        abi: erc20Abi,
+        functionName: 'allowance',
+        args: [account.address, RING.router],
+      });
+      if (receipt.status !== 'success' || approved !== value) throw new Error('Approval failed');
+    }
   }
 
   const { request } = await publicClient.simulateContract({
@@ -222,7 +243,9 @@ export async function executeExactIn(
     args: [amountIn, quote.amountOutMin, quote.path, recipient, quote.deadline],
   });
   const hash = await walletClient.writeContract(request);
-  return publicClient.waitForTransactionReceipt({ hash });
+  const receipt = await publicClient.waitForTransactionReceipt({ hash });
+  if (receipt.status !== 'success') throw new Error('Swap reverted');
+  return receipt;
 }
 ```
 
@@ -282,7 +305,8 @@ curl -s "https://api.paraswap.io/prices?srcToken=0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeE
 Aggregator rules:
 
 - A source filter is a request, not a guarantee. Both APIs return a route even when Ring is unavailable: Velora v5 ignores `includeDEXS` outright, and an unknown source name is dropped silently. Read the response and confirm every leg's exchange is the Ring source (`ringswap` for KyberSwap, `ringv2` for Velora) before calling it a Ring route.
-- Build the transaction with the aggregator's documented build endpoint, then check that the transaction target and the approval spender equal the router address the aggregator publishes in its docs. Reject anything else.
+- The user supplies underlying assets. On a Ring v2 leg the execution route handles wrapping and redemption. For each claimed Ring v2 hop, resolve its underlying assets with the same-chain `FewFactory.getWrappedToken`, then compare `Factory.getPair(fwA, fwB)` to the reported pool. A source label alone cannot establish pool identity. If the API omits the hop details, report Ring participation as unverified. Check the underlying balance of the leg's output wrapper against that leg's quoted output.
+- Build with the aggregator's documented endpoint. Compare the transaction target and ERC-20 allowance spender separately with the aggregator's official deployment for that chain and API version. Extract the input, minimum output, recipient and any deadline from the built transaction and compare them with the accepted quote. Stop if the intended recipient, spending limit or minimum received cannot be verified.
 - Apply rules 4–6 above: exact approvals, slippage limit, simulation, explicit user confirmation. Simulation also catches a Ring Swap leg whose output exceeds the FewToken's underlying balance (rule 8).
 - Coverage changes and is pair-dependent. Re-run the Ring-only query for the exact token pair before telling a user that Ring liquidity is reachable on a chain.
 

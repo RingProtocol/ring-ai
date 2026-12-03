@@ -41,7 +41,7 @@ This skill helps you:
 
 ## Output Format
 
-A swap summary with the estimated output, route, price impact, and token sources, followed by a link to the Ring app. The app shows the final quote; it may route through other sources.
+The summary identifies the canonical wrappers, pair, quote and payout check. It labels supplied data and outstanding reads, then shows the full app URL for copying. The app shows the final quote; it may route through other sources.
 
 ## Supported Chains
 

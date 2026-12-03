@@ -11,144 +11,45 @@ metadata:
 
 # DApp to Ring Wallet Integration
 
-Ring Wallet is a DApp container that opens DApps inside an iframe. Integration requires **two mandatory changes** — both MUST be completed:
+A DApp in Ring Wallet runs in an iframe. Register the DApp, load the provider before the app's wallet connector starts, then verify the deployed page inside the wallet.
 
-1. **Add `dappsdk.js`** — the SDK script that provides `window.ethereum` (EIP-1193) and EIP-6963 provider discovery inside the Ring Wallet iframe.
-2. **Add CSP (Content Security Policy)** — allow the SDK script source and allow Ring Wallet to embed the DApp in an iframe.
+## Register a test DApp
 
-## When to Use
+Send the Ring Wallet team the DApp name, public HTTPS URL and a 256×256 PNG or SVG logo URL. Use the test key (UUID) they issue to preview the registered DApp. The key is for finding the test DApp, not a signer or wallet credential.
 
-Use this skill when the user asks to integrate their DApp with Ring Wallet, add the Ring Wallet SDK, or make a DApp work inside Ring Wallet's iframe.
+## Load the SDK before the app bundle
 
----
+Prefer a self-hosted, version-pinned copy of the official Ring Wallet SDK. Obtain `public/dappsdk.js` from the wallet project or request a supported build from the wallet team. Copy it into the DApp's public directory. A wallet-hosted SDK is also possible if the wallet operator serves it. Verify that the chosen URL returns JavaScript with HTTP 200 before configuring the DApp.
 
-## Step 1: Add dappsdk.js
+| Delivery      | Script at the top of the document head                            | CSP script source              |
+| ------------- | ----------------------------------------------------------------- | ------------------------------ |
+| DApp origin   | `<script src="/dappsdk.js"></script>`                             | `'self'`                       |
+| Wallet origin | `<script src="https://wallet.ring.exchange/dappsdk.js"></script>` | `https://wallet.ring.exchange` |
 
-### What it does
+For HTML or Vite, put the tag in `index.html` before the first app bundle. In Next.js use `next/script` with `strategy="beforeInteractive"` in the App Router root layout (`app/layout.tsx`) or the Pages Router custom document (`pages/_document.tsx`). Select the file used by the app. A component effect runs too late for connectors that discover providers during initialization.
 
-- **EIP-1193**: Injects `window.ethereum` with a `RingWalletProvider` that communicates with the parent Ring Wallet frame via `postMessage`.
-- **EIP-6963**: Announces the wallet via `eip6963:announceProvider` events (rdns: `org.testring.ringwallet`). Wagmi 2+, ConnectKit, RainbowKit, and similar libraries auto-discover it.
-- **Network proxy**: When loaded inside Ring Wallet, intercepts `fetch`/`XHR` to route requests through the wallet's proxy, eliminating CORS issues for the DApp.
-- **Inside iframe**: Always overrides `window.ethereum`. The DApp talks to Ring Wallet exclusively.
-- **Standalone browser**: Only sets `window.ethereum` if no other wallet exists. Announces via EIP-6963 so wallet-selection UIs can discover it without conflicting with MetaMask or other extensions.
+## Allow the registered page to load in the wallet
 
-### How to add
+On the final DApp HTML response, merge the chosen SDK source into the existing script policy. Preserve existing nonces, hashes and other directives. Check `script-src-elem` if it is set. Self-hosting avoids adding a third-party script origin.
 
-1. Find the HTML entry point(s) — typically `index.html` at the app root.
-2. Add a `<script>` tag in `<head>`, **before** any app bundle `<script>` tags:
+Configure the DApp server, CDN or deployment headers to send this directive on the embeddable page:
 
-```html
-<script src="https://wallet.ring.exchange/dappsdk.js"></script>
+```http
+Content-Security-Policy: frame-ancestors 'self' https://wallet.ring.exchange
 ```
 
-The script MUST load before the app initializes so `window.ethereum` and EIP-6963 announcements are ready when wagmi/ethers/web3 starts.
+Use the trusted wallet origin for the chosen environment. A meta tag cannot set `frame-ancestors`. Inspect the final response after redirects for additional CSP headers: each enforced policy must permit the parent. `X-Frame-Options: DENY` blocks framing, and `SAMEORIGIN` alone blocks a cross-origin wallet. Modern browsers give enforced `frame-ancestors` precedence. If a conflicting X-Frame-Options fallback causes the refusal, remove it on the embeddable route while keeping the explicit ancestor allowlist and the protections on other pages. See [CSP Level 3](https://www.w3.org/TR/CSP3/#frame-ancestors-and-frame-options).
 
-If the user provides a different dappsdk.js URL (self-hosted or alternate environment), use that URL instead.
+## Verify provider discovery
 
----
+The SDK exposes an EIP-1193 provider. In the wallet iframe it sets `window.ethereum` to its provider (`isRingWallet === true`); when opened standalone it preserves an existing injected provider, otherwise it sets its own. An installed provider by itself does not establish a connection with a wallet parent.
 
-## Step 2: Add CSP Configuration
+Use EIP-6963 discovery to support multiple wallets. Listen for `eip6963:announceProvider`, dispatch `eip6963:requestProvider` and use the provider selected by the user. The wallet SDK source announces `org.testring.ringwallet` as its RDNS. Inspect the announcement from your pinned build if identifying a provider by name. Provider metadata is self-reported.
 
-**Both sub-steps (2a and 2b) are MANDATORY. Do NOT skip either one.**
+## Test the deployed DApp
 
-### 2a. Allow the SDK script source (`script-src`)
+1. Open `https://wallet.ring.exchange/?testdapp=YOUR_API_KEY` and select the registered DApp.
+2. If the iframe is blank, inspect its **document** response, CSP and X-Frame-Options. If the page loads without the provider, inspect the **script** response, script policy, console errors and load order. If an SDK build announces a provider and then throws during startup (for example at `console.dbg`), request a supported build before shipping.
+3. Check the EIP-6963 announcement and the iframe's `window.ethereum`. With a test account, verify the connect prompt, cancellation handling and chain-change events. Open the same DApp directly with an existing wallet extension and confirm the extension remains available.
 
-The DApp must allow scripts from the `dappsdk.js` host domain.
-
-**If the DApp already has a CSP** (via `<meta>` tag or HTTP headers): add `https://wallet.ring.exchange` to the existing `script-src` directive.
-
-**If the DApp has NO existing CSP**: add a `<meta>` tag in `<head>`, before the dappsdk.js script tag:
-
-```html
-<meta
-  http-equiv="Content-Security-Policy"
-  content="script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://wallet.ring.exchange;"
-/>
-```
-
-`'unsafe-inline'` and `'unsafe-eval'` are included because most Vite/React/webpack apps require them. `'wasm-unsafe-eval'` is included because many DeFi DApps use WebAssembly. Adjust based on the app's actual needs.
-
-### 2b. Allow iframe embedding (`frame-ancestors`)
-
-Ring Wallet embeds the DApp in an iframe. The DApp MUST allow this via `frame-ancestors`.
-
-**IMPORTANT**: `frame-ancestors` CANNOT be set via `<meta>` tags — it MUST be set via HTTP response headers in the deployment configuration.
-
-#### Vercel (`vercel.json`)
-
-Add or merge into the existing `vercel.json`:
-
-```json
-{
-  "headers": [
-    {
-      "source": "/(.*)",
-      "headers": [
-        {
-          "key": "Content-Security-Policy",
-          "value": "frame-ancestors 'self' https://wallet.ring.exchange;"
-        },
-        {
-          "key": "X-Frame-Options",
-          "value": "SAMEORIGIN"
-        }
-      ]
-    }
-  ]
-}
-```
-
-If `vercel.json` already has other config (e.g. `rewrites`), merge the `headers` array into the existing file — do not overwrite.
-
-#### Netlify / Fleek (`_headers` file)
-
-```text
-/*
-  Content-Security-Policy: frame-ancestors 'self' https://wallet.ring.exchange;
-  X-Frame-Options: SAMEORIGIN
-```
-
-#### X-Frame-Options remediation
-
-Many hosting platforms (e.g. Vercel) set `X-Frame-Options: DENY` by default, which blocks iframe embedding. You MUST explicitly override it by setting `X-Frame-Options: SAMEORIGIN` in the deployment headers (as shown in the examples above). While `frame-ancestors` CSP is the modern standard, `X-Frame-Options` must also be set because browsers still enforce it and platform defaults cannot be removed — only overridden.
-
----
-
-## Implementation Checklist
-
-When implementing, complete ALL of the following:
-
-1. Find all HTML entry points (`index.html` files for each app)
-2. Add `<meta http-equiv="Content-Security-Policy" ...>` in `<head>` (or update existing CSP) to allow `script-src ... https://wallet.ring.exchange`
-3. Add `<script src="https://wallet.ring.exchange/dappsdk.js"></script>` in `<head>` before app bundle scripts
-4. Find deployment config (`vercel.json`, `_headers`, server config, etc.)
-5. Add `frame-ancestors 'self' https://wallet.ring.exchange` via HTTP headers in deployment config
-6. Override `X-Frame-Options` to `SAMEORIGIN` in deployment headers (platforms like Vercel default to `DENY`)
-
----
-
-## Testing
-
-Test the integration at:
-
-```text
-https://wallet.ring.exchange/?testdapp=YOUR_API_KEY Or YOUR_DAPP_NAME
-```
-
-Verify:
-
-- Console shows: `[Ring Wallet] DApp SDK v1.0.0 initialized (iframe mode)`
-- `window.ethereum.isRingWallet === true` inside the iframe
-- Wallet connection (`eth_requestAccounts`) returns accounts
-- Transaction signing works
-- Chain switching (`chainChanged` events) propagates correctly
-
----
-
-## Do Not Do
-
-- Do NOT skip CSP — both `script-src` and `frame-ancestors` are mandatory.
-- Do NOT treat CSP as optional or "only if CSP exists" — always add it.
-- Do NOT place the `<script>` tag after app bundle scripts — it must load first.
-- Do NOT leave `X-Frame-Options` as `DENY` — override it to `SAMEORIGIN` in deployment headers alongside the `frame-ancestors` CSP directive.
-- Do NOT claim Ring Wallet requires non-standard wallet APIs — it uses standard EIP-1193 and EIP-6963.
+For framework examples see the plugin reference at `references/dapp-integration.md`.

@@ -45,7 +45,7 @@ https://app.ring.exchange/#/positions/create/fewv2?chain={chain}&currencyA={toke
 
 Existing position: `https://app.ring.exchange/#/positions/fewv2/{chain}/{pairAddress}`.
 
-Deep links use underlying token addresses, never FewToken addresses.
+Show the full link with underlying token addresses. For a new position, confirm the initial price before producing the link.
 
 `app.ring.exchange` is served with hash routing (`isBrowserRouterEnabled()` in the Ring interface's `apps/web/src/utils/env.ts` enables path routing only for the `ring.exchange` hostname). Links without `/#/` open the default page and drop every parameter. Route definitions live in `apps/web/src/pages/RouteDefinitions.tsx`. Re-test the links in a browser after any change to either file.
 

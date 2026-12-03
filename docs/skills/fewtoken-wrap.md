@@ -4,7 +4,7 @@ title: FewToken Wrap
 
 # FewToken Wrap
 
-Install `ring-trading@ring-ai` from the Ring marketplace, or use `npx skills add RingProtocol/ring-ai --skill fewtoken-wrap`. Invoke `/ring-trading:fewtoken-wrap` with a chain, amount, sender and input token. An optional recipient receives the output.
+Install `ring-trading@ring-ai` from the Ring marketplace, or use `npx skills add RingProtocol/ring-ai --skill fewtoken-wrap`. Invoke `/ring-trading:fewtoken-wrap` with a chain, amount, sender and input token. The sender holds the input and grants any wrap approval. The recipient receives the output and defaults to the sender.
 
 For example, ask to wrap 0.25 WETH into a FewToken on MegaETH and give your sender address. To redeem, supply the wrapper as input. Both flows check the official FewFactory at one block. The result shows raw units, allowance and unsigned calls. An approval-dependent plan requires a fresh check after approval.
 
