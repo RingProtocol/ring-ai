@@ -45,11 +45,11 @@
     },
     "packages/plugins/ring-driver": {
       "name": "@ring/ring-driver",
-      "version": "1.0.6",
+      "version": "1.0.7",
     },
     "packages/plugins/ring-trading": {
       "name": "@ring/ring-trading",
-      "version": "2.1.7",
+      "version": "2.1.8",
     },
     "packages/plugins/ring-wallet": {
       "name": "@ringprotocol/ring-wallet",

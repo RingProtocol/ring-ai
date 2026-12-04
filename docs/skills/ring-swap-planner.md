@@ -7,6 +7,8 @@ order: 8
 
 Check whether Ring Swap can trade a pair, estimate the output on-chain, and generate a deep link that opens the swap in the Ring app with parameters filled in.
 
+Both pairs must exist on the selected chain. The final wrapper must hold enough of the output token to pay the full quote.
+
 ## Invocation
 
 ```text

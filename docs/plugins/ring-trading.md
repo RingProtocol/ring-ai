@@ -9,6 +9,8 @@ Integrate Ring Swap into a frontend, backend, agent, or smart contract: route th
 
 The direct swap example checks wrapper backing and the user’s minimum received before approval and again after each approval receipt. The aggregator example accepts a reported Ring leg only after checking its ordered assets and matching every reported pool against the selected factory.
 
+For native input, send the input amount with the swap. For native output, check the balance of the wrapped native token after each approval.
+
 ## Installation
 
 ```bash

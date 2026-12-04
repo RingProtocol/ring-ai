@@ -7,6 +7,8 @@ order: 6
 
 Integrate Ring Swap into frontends, backends, agents, and smart contracts: through an aggregator that already routes Ring Swap, or directly through the Ring Swap Router with FewFactory checks.
 
+Select native input or native output when requesting a quote. Check the input and output assets of each Ring leg against the confirmed route.
+
 ## Invocation
 
 ```text

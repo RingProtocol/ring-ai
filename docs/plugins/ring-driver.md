@@ -9,6 +9,8 @@ Plan Ring Swap swaps and liquidity positions, check Ring Swap liquidity on-chain
 
 The funded-pool example sizes a deposit from either token using the token order, positive reserves and LP supply from a single block. A network choice comes from the installed chain table. For a new liquidity position, the planner confirms the proposed amounts and opening price before producing a link.
 
+A swap can use two pairs through the wrapped native token when the direct pair is missing.
+
 ## Installation
 
 ```bash

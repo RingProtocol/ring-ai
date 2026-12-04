@@ -83,7 +83,7 @@ The manifest lists USDm with 6 decimals; the token contract returns 18 (checked 
 Use a trusted RPC for the user's selected chain. Verify its numeric chain ID against the table and get both factory addresses from that same row. Validate addresses before passing them to a command. Pin one mined block for the entire snapshot. If the RPC cannot serve it, repeat the whole snapshot at another available block.
 
 ```bash
-# Run these excerpts in the same Bash script, with chain_id selected from the table.
+# Run this shared lookup, then only the liquidity or swap excerpt below in the same Bash script, with chain_id selected from the table.
 set -eu
 actual_chain=$(cast chain-id --rpc-url "$rpc_url")
 [[ "$actual_chain" == "$chain_id" ]] || { echo "RPC chain mismatch" >&2; exit 1; }
@@ -95,12 +95,14 @@ fw_a=$(cast call "$FEW_FACTORY" "getWrappedToken(address)(address)" "$token_a" -
 fw_b=$(cast call "$FEW_FACTORY" "getWrappedToken(address)(address)" "$token_b" --block "$block" --rpc-url "$rpc_url")
 [[ "$fw_a" != "$zero" && "$fw_b" != "$zero" ]] || { echo "Unregistered asset" >&2; exit 1; }
 pair=$(cast call "$FACTORY" "getPair(address,address)(address)" "$fw_a" "$fw_b" --block "$block" --rpc-url "$rpc_url")
-[[ "$pair" != "$zero" ]] || { echo "No pair at block $block; confirm the opening terms"; exit 0; }
 ```
+
+### Liquidity positions
 
 A zero pair has no readable reserves or supply. For a first deposit, follow the opening-price confirmation in the liquidity planner and repeat the lookup afterward. For a nonzero pair, collect the following fields at the same block:
 
 ```bash
+[[ "$pair" != "$zero" ]] || { echo "No pair at block $block; confirm the opening terms"; exit 0; }
 cast call "$pair" "token0()(address)" --block "$block" --rpc-url "$rpc_url"
 cast call "$pair" "token1()(address)" --block "$block" --rpc-url "$rpc_url"
 cast call "$pair" "getReserves()(uint112,uint112,uint32)" --block "$block" --rpc-url "$rpc_url"
@@ -111,10 +113,44 @@ cast call "$token_b" "decimals()(uint8)" --block "$block" --rpc-url "$rpc_url"
 
 Use raw integers for the LP supply and reserve amounts. Check that both ordered pair tokens are the canonical wrappers before mapping a reserve to its underlying token's decimals. Zero reserves and supply require checking both wrapper balances at the pair before treating it as empty. Keep unknown or inconsistent state pending.
 
+### Swap estimates
+
+Use the router, `wrapped_native` and `expected_fw_native` from the selected chain's deployment row. Set `token_a` or `token_b` to the chain's wrapped-native underlying when the user supplies or receives native currency. An absent direct pair can still have a two-hop route. Use the actual path's ordered pairs for reserve and price-impact reads.
+
 ```bash
-# Swap estimate and the underlying available to redeem at the output wrapper
-cast call "$ROUTER" "getAmountsOut(uint256,address[])(uint256[])" "$amount_in_wei" "[$fw_a,$fw_b]" --block "$block" --rpc-url "$rpc_url"
-cast call "$token_b" "balanceOf(address)(uint256)" "$fw_b" --block "$block" --rpc-url "$rpc_url"
+shopt -s nocasematch
+origin_a=$(cast call "$fw_a" "token()(address)" --block "$block" --rpc-url "$rpc_url")
+origin_b=$(cast call "$fw_b" "token()(address)" --block "$block" --rpc-url "$rpc_url")
+[[ "$origin_a" == "$token_a" && "$origin_b" == "$token_b" && "$fw_a" != "$fw_b" ]] || { echo "Invalid swap endpoints" >&2; exit 1; }
+path="[$fw_a,$fw_b]"
+hops=1
+if [[ "$pair" == "$zero" ]]; then
+  [[ "$token_a" != "$wrapped_native" && "$token_b" != "$wrapped_native" ]] || { echo "No Ring route"; exit 0; }
+  fw_native=$(cast call "$FEW_FACTORY" "getWrappedToken(address)(address)" "$wrapped_native" --block "$block" --rpc-url "$rpc_url")
+  [[ "$fw_native" != "$zero" && "$fw_native" == "$expected_fw_native" ]] || { echo "Unregistered native wrapper" >&2; exit 1; }
+  native_origin=$(cast call "$fw_native" "token()(address)" --block "$block" --rpc-url "$rpc_url")
+  [[ "$native_origin" == "$wrapped_native" ]] || { echo "Wrong native wrapper underlying" >&2; exit 1; }
+  left_pair=$(cast call "$FACTORY" "getPair(address,address)(address)" "$fw_a" "$fw_native" --block "$block" --rpc-url "$rpc_url")
+  right_pair=$(cast call "$FACTORY" "getPair(address,address)(address)" "$fw_native" "$fw_b" --block "$block" --rpc-url "$rpc_url")
+  [[ "$left_pair" != "$zero" && "$right_pair" != "$zero" ]] || { echo "No Ring route"; exit 0; }
+  path="[$fw_a,$fw_native,$fw_b]"
+  hops=2
+fi
+
+# Raw ABI return data avoids rounded display values. Compare full integers in output-token units.
+raw=$(cast call "$ROUTER" "getAmountsOut(uint256,address[])" "$amount_in_wei" "$path" --block "$block" --rpc-url "$rpc_url")
+amounts=$(cast abi-decode --json 'f()(uint256[])' "$raw")
+backing=$(cast call "$token_b" "balanceOf(address)" "$fw_b" --block "$block" --rpc-url "$rpc_url")
+python3 - "$amounts" "$backing" "$hops" "$amount_in_wei" <<'PYQUOTE'
+import json, sys
+amounts, = json.loads(sys.argv[1])
+if len(amounts) != int(sys.argv[3]) + 1 or int(amounts[0]) != int(sys.argv[4]):
+    raise SystemExit("Unexpected quote shape")
+out = int(amounts[-1])
+if out <= 0 or out > int(sys.argv[2], 16):
+    raise SystemExit("No payable Ring quote for this size")
+print(out)
+PYQUOTE
 ```
 
 Swaps and withdrawals pay out by unwrapping FewTokens, and unwrapping transfers the underlying held by the FewToken contract. That balance is shared by every Ring Swap pair and holder of the FewToken. Router quotes read pair reserves only, so compare every quoted output with this balance; an output above it reverts with `TransferHelper::safeTransfer: transfer failed`.

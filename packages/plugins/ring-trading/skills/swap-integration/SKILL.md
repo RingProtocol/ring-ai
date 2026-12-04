@@ -103,24 +103,32 @@ const directDeployments = [
     factory: '0xeb2A625B704d73e82946D8d026E1F588Eed06416',
     fewFactory: '0x7D86394139bf1122E82FDF45Bb4e3b038A4464DD',
     router: '0x39d1d8fcC5E6EEAf567Bce4e29B94fec956D3519',
+    wrappedNative: '0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2',
+    nativeWrapper: '0xa250CC729Bb3323e7933022a67B52200fE354767',
   },
   {
     chain: bsc,
     factory: '0x4De602A30Ad7fEf8223dcf67A9fB704324C4dd9B',
     fewFactory: '0xEeE400Eabfba8F60f4e6B351D8577394BeB972CD',
     router: '0x20504f37A95eF80e3FC7476c4801fb39AaE6bAd0',
+    wrappedNative: '0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c',
+    nativeWrapper: '0x7f0172b75d3823D8aF04feE3A3f6a14aBD68EFE1',
   },
   {
     chain: hyperEvm,
     factory: '0x4AfC2e4cA0844ad153B090dc32e207c1DD74a8E4',
     fewFactory: '0x6B65ed7315274eB9EF06A48132EB04D808700b86',
     router: '0x701D1d675415efA2d2429fB122ccC6dD4FCcA959',
+    wrappedNative: '0x5555555555555555555555555555555555555555',
+    nativeWrapper: '0x9e1148bC3665a9f7C35F313d89c0432c34928AEf',
   },
   {
     chain: megaeth,
     factory: '0x47C436602d2598d0ef4b50888F29a528B6Bccc95',
     fewFactory: '0x6AE74eC9D067C734060FC5edB66fC6D48682970E',
     router: '0x88a9A29FA981721C04fdC367ab7e3C83A4C65db9',
+    wrappedNative: '0x4200000000000000000000000000000000000006',
+    nativeWrapper: '0x65c46c31E340D6C546309733CF50Ef4d150094C4',
   },
 ] as const;
 
@@ -146,6 +154,8 @@ const erc20Abi = parseAbi([
 const routerAbi = parseAbi([
   'function factory() view returns (address)',
   'function fewFactory() view returns (address)',
+  'function WETH() view returns (address)',
+  'function fwWETH() view returns (address)',
   'function getAmountsOut(uint256 amountIn, address[] path) view returns (uint256[] amounts)',
   'function swapExactTokensForTokens(uint256 amountIn, uint256 amountOutMin, address[] path, address to, uint256 deadline) returns (uint256[] amounts)',
   'function swapExactETHForTokens(uint256 amountOutMin, address[] path, address to, uint256 deadline) payable returns (uint256[] amounts)',
@@ -278,7 +288,11 @@ function legAddresses(values: unknown): Address[] {
   });
 }
 
-export async function verifyRingV2Leg(underlyingAssets: unknown, quotedPools: unknown) {
+export async function verifyRingV2Leg(
+  underlyingAssets: unknown,
+  quotedPools: unknown,
+  legEndpoints?: readonly [Address, Address]
+) {
   const underlyings = legAddresses(underlyingAssets);
   const reportedPools = legAddresses(quotedPools);
   if (underlyings.length < 2 || reportedPools.length !== underlyings.length - 1)
@@ -287,7 +301,7 @@ export async function verifyRingV2Leg(underlyingAssets: unknown, quotedPools: un
   const blockNumber = await publicClient.getBlockNumber();
   await requireCode([RING.factory, RING.fewFactory], blockNumber);
   const path = await Promise.all(underlyings.map((token) => canonicalFewToken(token, blockNumber)));
-  await assertCanonicalPath(path, reportedPools, blockNumber);
+  await assertCanonicalPath(path, reportedPools, blockNumber, legEndpoints);
   return path;
 }
 
@@ -319,13 +333,50 @@ async function readPayableQuote(
   return quotedOut;
 }
 
+type NativeSide = 'in' | 'out' | 'none';
+
+async function checkNativeSide(
+  side: NativeSide,
+  tokenIn: Address,
+  tokenOut: Address,
+  path: readonly Address[],
+  blockNumber: bigint
+) {
+  if (side === 'none') return;
+  if (side !== 'in' && side !== 'out') throw new Error('Invalid native side');
+  const [wrapped, wrapper] = await Promise.all([
+    publicClient.readContract({
+      address: RING.router,
+      abi: routerAbi,
+      functionName: 'WETH',
+      blockNumber,
+    }),
+    publicClient.readContract({
+      address: RING.router,
+      abi: routerAbi,
+      functionName: 'fwWETH',
+      blockNumber,
+    }),
+  ]);
+  const token = side === 'in' ? tokenIn : tokenOut;
+  const end = side === 'in' ? path[0] : path[path.length - 1];
+  if (
+    getAddress(wrapped) !== getAddress(RING.wrappedNative) ||
+    getAddress(token) !== getAddress(wrapped) ||
+    getAddress(wrapper) !== getAddress(RING.nativeWrapper) ||
+    getAddress(end) !== getAddress(wrapper)
+  )
+    throw new Error('Native endpoint differs from the selected deployment');
+}
+
 /** Quote an exact-input swap between two underlying tokens through a direct pair. */
 export async function quoteExactIn(
   tokenIn: Address,
   tokenOut: Address,
   amountIn: bigint,
   slippageBps: bigint,
-  requestedMinOut: bigint = 0n // Optional absolute floor, in raw output-token units.
+  requestedMinOut: bigint = 0n, // Optional absolute floor, in raw output-token units.
+  nativeSide: NativeSide = 'none'
 ) {
   if (amountIn <= 0n) throw new Error('amountIn must be positive');
   if (slippageBps < 0n || slippageBps > 500n) throw new Error('slippageBps must be 0-500');
@@ -336,6 +387,7 @@ export async function quoteExactIn(
     await canonicalFewToken(tokenOut, blockNumber),
   ];
   await assertCanonicalPath(path, undefined, blockNumber, [tokenIn, tokenOut]);
+  await checkNativeSide(nativeSide, tokenIn, tokenOut, path, blockNumber);
   const quotedOut = await readPayableQuote(tokenOut, path, amountIn, blockNumber);
   if (requestedMinOut > quotedOut) throw new Error('Quote below requested minimum');
   const slippageFloor = (quotedOut * (10_000n - slippageBps)) / 10_000n;
@@ -350,6 +402,7 @@ export async function quoteExactIn(
     amountIn,
     tokenIn,
     tokenOut,
+    nativeSide,
     amountOutMin,
     deadline: BigInt(Math.floor(Date.now() / 1000) + 20 * 60),
   };
@@ -366,6 +419,13 @@ async function checkConfirmedQuote(quote: ConfirmedQuote, minedAt?: bigint) {
     throw new Error('Quote expired');
   await verifyDeployment(block.number);
   await assertCanonicalPath(quote.path, undefined, block.number, [quote.tokenIn, quote.tokenOut]);
+  await checkNativeSide(
+    quote.nativeSide ?? 'none',
+    quote.tokenIn,
+    quote.tokenOut,
+    quote.path,
+    block.number
+  );
   const currentOut = await readPayableQuote(
     quote.tokenOut,
     quote.path,
@@ -391,45 +451,57 @@ export async function executeExactIn(quote: ConfirmedQuote, recipient: Address) 
     transport: http(rpcUrl),
   });
 
-  const allowance = await publicClient.readContract({
-    address: tokenIn,
-    abi: erc20Abi,
-    functionName: 'allowance',
-    args: [account.address, RING.router],
-  });
-  if (allowance < amountIn) {
-    // A zero reset may be required before replacing a nonzero allowance.
-    for (const value of allowance === 0n ? [amountIn] : [0n, amountIn]) {
-      const { request } = await publicClient.simulateContract({
-        account,
-        address: tokenIn,
-        abi: erc20Abi,
-        functionName: 'approve',
-        args: [RING.router, value],
-      });
-      const hash = await walletClient.writeContract(request);
-      const receipt = await publicClient.waitForTransactionReceipt({ hash });
-      const approved = await publicClient.readContract({
-        address: tokenIn,
-        abi: erc20Abi,
-        functionName: 'allowance',
-        args: [account.address, RING.router],
-      });
-      if (receipt.status !== 'success' || approved !== value) throw new Error('Approval failed');
-      // Verify the confirmed terms after each mined approval, before the next simulation.
-      await checkConfirmedQuote(quote, receipt.blockNumber);
+  if (quote.nativeSide !== 'in') {
+    const allowance = await publicClient.readContract({
+      address: tokenIn,
+      abi: erc20Abi,
+      functionName: 'allowance',
+      args: [account.address, RING.router],
+    });
+    if (allowance < amountIn) {
+      // A zero reset may be required before replacing a nonzero allowance.
+      for (const value of allowance === 0n ? [amountIn] : [0n, amountIn]) {
+        const { request } = await publicClient.simulateContract({
+          account,
+          address: tokenIn,
+          abi: erc20Abi,
+          functionName: 'approve',
+          args: [RING.router, value],
+        });
+        const hash = await walletClient.writeContract(request);
+        const receipt = await publicClient.waitForTransactionReceipt({ hash });
+        const approved = await publicClient.readContract({
+          address: tokenIn,
+          abi: erc20Abi,
+          functionName: 'allowance',
+          args: [account.address, RING.router],
+        });
+        if (receipt.status !== 'success' || approved !== value) throw new Error('Approval failed');
+        // Verify the confirmed terms after each mined approval, before the next simulation.
+        await checkConfirmedQuote(quote, receipt.blockNumber);
+      }
     }
   }
-
-  // Each mined approval was checked above. Simulate with the original minimum and deadline.
-  const { request } = await publicClient.simulateContract({
-    account,
-    address: RING.router,
-    abi: routerAbi,
-    functionName: 'swapExactTokensForTokens',
-    args: [amountIn, quote.amountOutMin, quote.path, recipient, quote.deadline],
-  });
-  const hash = await walletClient.writeContract(request);
+  const common = { account, address: RING.router, abi: routerAbi } as const;
+  const { path, amountOutMin, deadline } = quote;
+  let hash: `0x${string}`;
+  if (quote.nativeSide === 'in') {
+    const { request } = await publicClient.simulateContract({
+      ...common,
+      functionName: 'swapExactETHForTokens',
+      args: [amountOutMin, path, recipient, deadline],
+      value: amountIn,
+    });
+    hash = await walletClient.writeContract(request);
+  } else {
+    const { request } = await publicClient.simulateContract({
+      ...common,
+      functionName:
+        quote.nativeSide === 'out' ? 'swapExactTokensForETH' : 'swapExactTokensForTokens',
+      args: [amountIn, amountOutMin, path, recipient, deadline],
+    });
+    hash = await walletClient.writeContract(request);
+  }
   const receipt = await publicClient.waitForTransactionReceipt({ hash });
   if (receipt.status !== 'success') throw new Error('Swap reverted');
   return receipt;
@@ -441,6 +513,8 @@ A wrapper balance is a payout ceiling. If reserves quote more than that ceiling 
 This example uses standard ERC-20 transfers and the selected chain's factory mappings. Screen the assets before quoting: a transfer tax can leave a wrapper underfunded. An SDK-derived address is also insufficient to identify a deployment, particularly on MegaETH with SDK v1.0.0. Read the canonical wrapper and pair from their respective factories on the named chain.
 
 For an older saved quote without its output asset, ask the user to select both assets and request a new quote. Show the new input, expected and minimum received, recipient, router and deadline for confirmation before any approval. The existing four-argument `quoteExactIn` call still works.
+
+For example, call `quoteExactIn(RING.wrappedNative, tokenOut, amountIn, 50n, userFloor, 'in')` for native input, or `quoteExactIn(tokenIn, RING.wrappedNative, amountIn, 50n, userFloor, 'out')` for native output. Display the native denomination, amounts and recipient; after confirmation pass that quote and recipient to `executeExactIn`.
 
 Native token variants use the same canonical-path, receipt and minimum-output checks. Select the native method for the requested direction. Verify `WETH()` and `fwWETH()` on the chain's direct router. For native output, check the full WETH backing of its FewToken before approving and after each receipt. Simulate the actual native method with the original recipient, minimum, deadline and transaction value.
 
@@ -509,7 +583,7 @@ Aggregator rules:
 - After quoting, check the actual split and intermediate hops returned. On each claimed Ring v2 hop, a zero wrapper or a zero pair rules that hop out. Reject that route; rerun the comparison if another route is needed. A quote from a source-filtered request cannot override these reads.
 
 - A source filter is a request, not a guarantee. Both APIs return a route even when Ring is unavailable: Velora v5 ignores `includeDEXS` outright, and an unknown source name is dropped silently. Read the response and confirm every leg's exchange is the Ring source (`ringswap` for KyberSwap, `ringv2` for Velora) before calling it a Ring route.
-- The routing integration handles wrapping and redemption; the user supplies underlying assets. For a reported Ring v2 leg, call `verifyRingV2Leg(underlyings, reportedPools)` with the leg’s ordered assets and pool addresses. It checks the chain, resolves each wrapper and compares each pool with the factory. Stop on a zero mapping or a mismatched pool. Compare the underlying balance of the leg's final wrapper with the amount to be redeemed. A purported Ring leg with missing or malformed ordered assets or pools cannot be verified. Require one reported pool per adjacent asset pair, in order, and compare each with the on-chain result before accepting the leg. A direct route built locally can discover pools from the factory without accepting pool claims from an API.
+- The routing integration handles wrapping and redemption; the user supplies underlying assets. For a reported Ring v2 leg, pass its independently confirmed input and output as `verifyRingV2Leg(underlyings, reportedPools, [legIn, legOut])` with the leg’s ordered assets and pool addresses. The endpoints belong to this leg within the accepted split or multivenue route. The two-argument form checks registration only. It checks the chain, resolves each wrapper and compares each pool with the factory. Stop on a zero mapping or a mismatched pool. Compare the underlying balance of the leg's final wrapper with the amount to be redeemed. A purported Ring leg with missing or malformed ordered assets or pools cannot be verified. Require one reported pool per adjacent asset pair, in order, and compare each with the on-chain result before accepting the leg. A direct route built locally can discover pools from the factory without accepting pool claims from an API.
 - Build with the aggregator's documented endpoint. Compare the transaction target and ERC-20 allowance spender separately with the aggregator's official deployment for that chain and API version. Extract the input, minimum output, recipient and any deadline from the built transaction and compare them with the accepted quote. Stop if the intended recipient, spending limit or minimum received cannot be verified.
 - Apply rules 4–6 above: exact approvals, slippage limit, simulation, explicit user confirmation. Simulation also catches a Ring Swap leg whose output exceeds the FewToken's underlying balance (rule 8).
 - Coverage changes and is pair-dependent. Re-run the Ring-only query for the exact token pair before telling a user that Ring liquidity is reachable on a chain.

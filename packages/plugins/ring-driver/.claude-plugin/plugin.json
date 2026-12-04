@@ -1,6 +1,6 @@
 {
   "name": "ring-driver",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "description": "Plan Ring Swap swaps and liquidity positions, check Ring Swap liquidity on-chain, and open them in the Ring app with deep links",
   "author": {
     "name": "Ring Protocol",
