@@ -60,7 +60,7 @@ These static examples show which origin loads the script and which origin can em
 
 ## Verify provider discovery
 
-The SDK exposes an EIP-1193 provider. In the wallet iframe it sets `window.ethereum` to its provider (`isRingWallet === true`); when opened standalone it preserves an existing injected provider, otherwise it sets its own. An installed provider by itself does not establish a connection with a wallet parent.
+The SDK exposes an EIP-1193 provider. Inside an iframe the pinned SDK tries to install its provider (`isRingWallet === true`) as `window.ethereum`. It can replace a configurable injected provider. If the browser has made the existing property non-configurable and read-only, the original default remains and Ring still announces via EIP-6963. In a standalone tab the SDK preserves an existing injected provider and installs its own when the slot is empty. An installed provider by itself does not establish a connection with a wallet parent.
 
 Use EIP-6963 discovery to support multiple wallets. Listen for `eip6963:announceProvider`, dispatch `eip6963:requestProvider` and use the provider selected by the user. The wallet SDK source announces `org.testring.ringwallet` as its RDNS. Inspect the announcement from your pinned build if identifying a provider by name. Provider metadata is self-reported.
 

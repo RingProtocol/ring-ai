@@ -156,12 +156,12 @@ The SDK uses two standard Ethereum interfaces:
 
 The SDK sets `window.ethereum` to a Ring Wallet provider with an extra property `isRingWallet = true` for identification.
 
-- **When running inside Ring Wallet's iframe** — the SDK always overrides `window.ethereum`, even if MetaMask (or another wallet extension) has already injected its own provider into the frame. This ensures that a PC user with MetaMask installed still connects through Ring Wallet when they open your DApp from the wallet.
+- **When running inside Ring Wallet's iframe** — the SDK tries to replace an existing default provider. If a browser extension locked the property against both replacement and assignment, it stays the default. The Ring announcement still exposes the provider for explicit wallet selection.
 - **When loaded as a standalone page** (DApp opened directly in the browser, not in the wallet iframe) — the SDK only injects if `window.ethereum` is not already set, so it does not conflict with MetaMask or other extensions in the user's normal browser session.
 
 ```javascript
 window.ethereum; // EIP-1193 Provider
-window.ethereum.isRingWallet; // true
+window.ethereum?.isRingWallet === true; // Is Ring the current default?
 ```
 
 **EIP-6963 Provider Discovery**
@@ -190,7 +190,7 @@ window.dispatchEvent(new Event('eip6963:requestProvider'));
 window.removeEventListener('eip6963:announceProvider', inspectProvider);
 ```
 
-The fixed Ring SDK announces synchronously in response to this event. In a wallet iframe its provider should be the default. On a standalone page with an existing extension, Ring can announce while the extension remains the default. Match the expected RDNS to the actual SDK build and use wallet selection for user consent. Self-reported metadata cannot authenticate a wallet origin.
+The fixed Ring SDK announces synchronously in response to this event. In a wallet iframe, compare the announced provider with the default. If they differ, inspect `Object.getOwnPropertyDescriptor(window, 'ethereum')` and the connector’s selected provider before changing any headers. On a standalone page with an existing extension, Ring can announce while the extension remains the default. Match the expected RDNS to the actual SDK build and use wallet selection for user consent. Self-reported metadata cannot authenticate a wallet origin.
 
 ### 2.5 Check the connector
 

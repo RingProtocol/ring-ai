@@ -282,21 +282,13 @@ export async function verifyRingV2Leg(underlyingAssets: unknown, quotedPools: un
   return path;
 }
 
-/** Quote an exact-input swap between two underlying tokens through a direct pair. */
-export async function quoteExactIn(
-  tokenIn: Address,
+// getAmountsOut reads reserves. The router then redeems the full output from the wrapper.
+async function readPayableQuote(
   tokenOut: Address,
+  path: readonly Address[],
   amountIn: bigint,
-  slippageBps: bigint
+  blockNumber: bigint
 ) {
-  if (amountIn <= 0n) throw new Error('amountIn must be positive');
-  if (slippageBps < 0n || slippageBps > 500n) throw new Error('slippageBps must be 0-500');
-  const blockNumber = await verifyDeployment();
-  const path = [
-    await canonicalFewToken(tokenIn, blockNumber),
-    await canonicalFewToken(tokenOut, blockNumber),
-  ];
-  await assertCanonicalPath(path, undefined, blockNumber);
   const amounts = await publicClient.readContract({
     address: RING.router,
     abi: routerAbi,
@@ -315,7 +307,30 @@ export async function quoteExactIn(
   });
   if (quotedOut > payable)
     throw new Error(`Ring Swap can pay at most ${payable} of ${tokenOut} right now`);
-  const amountOutMin = (quotedOut * (10_000n - slippageBps)) / 10_000n;
+  return quotedOut;
+}
+
+/** Quote an exact-input swap between two underlying tokens through a direct pair. */
+export async function quoteExactIn(
+  tokenIn: Address,
+  tokenOut: Address,
+  amountIn: bigint,
+  slippageBps: bigint,
+  requestedMinOut: bigint = 0n // Optional absolute floor, in raw output-token units.
+) {
+  if (amountIn <= 0n) throw new Error('amountIn must be positive');
+  if (slippageBps < 0n || slippageBps > 500n) throw new Error('slippageBps must be 0-500');
+  if (requestedMinOut < 0n) throw new Error('Minimum output cannot be negative');
+  const blockNumber = await verifyDeployment();
+  const path = [
+    await canonicalFewToken(tokenIn, blockNumber),
+    await canonicalFewToken(tokenOut, blockNumber),
+  ];
+  await assertCanonicalPath(path, undefined, blockNumber);
+  const quotedOut = await readPayableQuote(tokenOut, path, amountIn, blockNumber);
+  if (requestedMinOut > quotedOut) throw new Error('Quote below requested minimum');
+  const slippageFloor = (quotedOut * (10_000n - slippageBps)) / 10_000n;
+  const amountOutMin = requestedMinOut > slippageFloor ? requestedMinOut : slippageFloor;
   if (amountOutMin === 0n) throw new Error('Minimum output rounds to zero');
   return {
     blockNumber,
@@ -325,6 +340,7 @@ export async function quoteExactIn(
     quotedOut,
     amountIn,
     tokenIn,
+    tokenOut,
     amountOutMin,
     deadline: BigInt(Math.floor(Date.now() / 1000) + 20 * 60),
   };
@@ -344,6 +360,8 @@ export async function executeExactIn(
   await assertCanonicalPath(quote.path, undefined, approvalBlock);
   if (getAddress(recipient) === zeroAddress) throw new Error('Invalid recipient');
   if (quote.deadline <= BigInt(Math.floor(Date.now() / 1000))) throw new Error('Quote expired');
+  const currentOut = await readPayableQuote(quote.tokenOut, quote.path, amountIn, approvalBlock);
+  if (currentOut < quote.amountOutMin) throw new Error('Current quote below confirmed minimum');
   const account = privateKeyToAccount(process.env.PRIVATE_KEY as `0x${string}`);
   const walletClient = createWalletClient({
     account,
@@ -394,6 +412,10 @@ export async function executeExactIn(
   return receipt;
 }
 ```
+
+A wrapper balance is a payout ceiling. If reserves quote more than that ceiling for the selected input, the exact-input router still tries to unwrap the full output. Lowering `amountOutMin` cannot make it settle. Reject that size. For a smaller input, fetch a new reserve quote and backing balance, check the user's minimum, then present the changed amount and recipient for confirmation. Another route needs its own quote and approval checks.
+
+This example uses standard ERC-20 transfers and the selected chain's factory mappings. Screen the assets before quoting: a transfer tax can leave a wrapper underfunded. An SDK-derived address is also insufficient to identify a deployment, particularly on MegaETH with SDK v1.0.0. Read the canonical wrapper and pair from their respective factories on the named chain.
 
 Native token variants:
 

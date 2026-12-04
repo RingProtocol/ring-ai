@@ -25,7 +25,7 @@ This skill helps you:
 
 - **Check the pair on-chain**: Resolve FewTokens through `FewFactory`, find the pair, read reserves, or warn that the first deposit sets the price of a new pair
 - **Check withdrawals**: Read the underlying held by both FewToken contracts, which pay out every withdrawal
-- **Size the position**: Use mapped reserves for a funded pool. For a first deposit, confirm both amounts and the opening price, then recheck the pair before sharing a creation link. An unknown pair requires a snapshot.
+- **Size the position**: Use the funded-pair example to map reserves and raw units for either deposit side. For a first deposit, confirm both amounts and the opening price, then recheck the pair before sharing a creation link. An unknown pair requires a snapshot.
 - **Estimate fee income**: Historical fee APR from the pair's recent `Swap` events, labeled as historical rather than a forecast
 - **Explain impermanent loss**: Scenario table for full-range constant-product positions
 - **Generate deep links**: `https://app.ring.exchange/#/positions/create/fewv2?...`

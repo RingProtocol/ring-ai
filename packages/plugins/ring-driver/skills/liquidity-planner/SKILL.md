@@ -79,12 +79,12 @@ Use the templates in `references/chains.md`.
 
 1. `fwA = FewFactory.getWrappedToken(tokenA)`, `fwB = FewFactory.getWrappedToken(tokenB)`. A zero address means Ring Swap cannot hold that token; stop and tell the user.
 2. `pair = Factory.getPair(fwA, fwB)`.
-   - **Pair exists:** read `getReserves()`, `token0()`, and `totalSupply()` at the same block. If both reserves and supply are zero, check each wrapper’s `balanceOf(pair)` for balances already transferred to the pair. Only an empty pair can use the proposed amounts as its opening ratio. Apply the same opening-price confirmation as for an absent pair. If supply and reserves do not describe a funded pool or an empty one, stop and inspect its balances before sizing a deposit.
+   - **Pair exists:** read `token0()`, `token1()`, `getReserves()` and `totalSupply()` at the same block. If both reserves and supply are zero, check each wrapper’s `balanceOf(pair)` for balances already transferred to the pair. Only an empty pair can use the proposed amounts as its opening ratio. Apply the same opening-price confirmation as for an absent pair. If supply and reserves do not describe a funded pool or an empty one, stop and inspect its balances before sizing a deposit.
    - **No pair:** the first deposit creates the pair and **sets its initial price**. Warn that a deposit at a ratio different from the market price is immediately arbitraged at the depositor's expense, and get explicit confirmation before continuing.
 3. Only describe a pair as a Ring Swap pool if both FewTokens came from step 1. Factory pairs are permissionless and are not listing signals.
 4. Read the underlying held by each FewToken contract: `tokenA.balanceOf(fwA)` and `tokenB.balanceOf(fwB)` (template in `references/chains.md`). A deposit adds to these balances, and every holder of the FewToken withdraws from them. Report them next to the pair's reserves. If a balance is smaller than the pair's reserve of that token, tell the user that withdrawals depend on that shared balance and revert once other holders have withdrawn it.
 
-Describe the pair result in the plan: give the address from `Factory.getPair` and its canonical wrappers, or say that the lookup returned zero. Identify user-supplied snapshots as such. If the pair lookup is unavailable, the pair state is unknown. Ask for a read-only RPC or a block-tagged snapshot on the selected chain, and ask which token and amount the user will deposit. Show a conditional sizing example from Step 5 when useful. Hold the creation link until you can distinguish a funded pair from a first deposit. If the lookup returns zero, there is no pair contract to query for `token0()` or reserves; repeat the lookup after the user confirms. If it now returns a pair, read its token order, reserves and supply before continuing.
+Report which underlying was used in each `FewFactory.getWrappedToken` lookup and its returned address. Give the separate `Factory.getPair` result for these wrappers, including a zero result. Identify user-supplied snapshots as such. If the pair lookup is unavailable, the pair state is unknown. Ask for a read-only RPC or a block-tagged snapshot on the selected chain, and ask which token and amount the user will deposit. Show a conditional sizing example from Step 5 when useful. Hold the creation link until you can distinguish a funded pair from a first deposit. If the lookup returns zero, there is no pair contract to query for `token0()` or reserves; repeat the lookup after the user confirms. If it now returns a pair, read its token order, reserves and supply before continuing.
 
 ### Step 5: Size the Position
 
@@ -93,6 +93,26 @@ With reserves `rA`, `rB` (raw units, mapped through `token0()`):
 - Required amount of B for amount A: `amountB = amountA × rB / rA`.
 - Pool share after deposit: `share ≈ amountA / (rA + amountA)`.
   Use integer raw units for the matching amount, then apply each underlying token's decimals for display. For example, suppose a pool holds 80 units of A (18 decimals) and 12,000 units of B (6 decimals). A deposit of 2 A needs `(2 × 10^18) × (12,000 × 10^6) / (80 × 10^18) = 300 × 10^6` raw B, or 300 B. The estimated share is `2 / (80 + 2) ≈ 2.44%`. This example assumes proportional deposits, positive reserves and no transfer fees. If a reserve or the deposit amount is unknown, illustrate the calculation separately from the user's pending estimate. If either reserve is zero, an existing pair address alone cannot supply a price.
+
+For a funded pair, the following calculation accepts either deposit side. Supply the two canonical wrapper addresses from the chain's `FewFactory.getWrappedToken` reads. Obtain the pair's token order and both reserves at the same block. Parse the deposit with its own underlying token's decimals and format the returned raw amount with the other token's decimals.
+
+```javascript
+function matchFundedDeposit(snapshot, depositWrapper, otherWrapper, amountIn) {
+  if (!snapshot) throw new Error('Pair snapshot required');
+  const { token0, token1, reserve0, reserve1 } = snapshot;
+  if (![reserve0, reserve1, amountIn].every((n) => typeof n === 'bigint' && n > 0n))
+    throw new Error('Positive reserves and a deposit amount are required');
+  const [a, b, first, second] = [depositWrapper, otherWrapper, token0, token1].map((v) =>
+    v.toLowerCase()
+  );
+  if (a === b || !((a === first && b === second) || (b === first && a === second)))
+    throw new Error('Wrappers do not match this pair');
+  const [reserveIn, reserveOther] = a === first ? [reserve0, reserve1] : [reserve1, reserve0];
+  const matched = (amountIn * reserveOther) / reserveIn;
+  if (matched === 0n) throw new Error('Matching deposit rounds to zero');
+  return matched;
+}
+```
 
 Pool value: reserves × underlying USD prices from DefiLlama (`https://coins.llama.fi/prices/current/{defillamaKey}:{address}`; keys in `references/chains.md`).
 
@@ -140,7 +160,7 @@ When someone requests a range or fee tier, explain the full-range, fixed-fee exp
 | State or reserves unknown      | Ask for the chain-specific RPC or block-tagged snapshot and the missing deposit amount. Walk through the Step 5 example as a **hypothetical** estimate so the user can see what a full-range position buys. Keep their actual amounts, share and volume-based income pending. |
 | Pair absent or confirmed empty | Obtain both intended deposits in token units. Show the opening price as B per A, ask the user to compare it with the external market, and explain how an arbitrage trade at a different price affects their deposit. There is no historical fee income to estimate.           |
 
-For an opening position, confirm **both amounts and the initial price before generating or opening a creation link**. The first mint permanently locks 1,000 raw LP units, so the first provider's share is below 100%. For standard tokens in a truly empty pool, let `L = floor(sqrt(rawA × rawB))`. If `L <= 1000`, the first mint cannot succeed. Otherwise the depositor receives `L − 1000` out of `L` total raw LP units. Use this only with known decimals and actual received amounts.
+For an opening position, confirm **both amounts and the initial price before generating or opening a creation link**. If discussing potential loss before the first deposit, show an illustrative relative-price move from Step 7. Qualify any fee estimate with the observed volume period. The first mint permanently locks 1,000 raw LP units, so the first provider's share is below 100%. For standard tokens in a truly empty pool, let `L = floor(sqrt(rawA × rawB))`. If `L <= 1000`, the first mint cannot succeed. Otherwise the depositor receives `L − 1000` out of `L` total raw LP units. Use this only with known decimals and actual received amounts.
 
 After confirmation, repeat the factory lookup. For a newly discovered pair, read its token order, reserves and supply and check for balances already transferred. If it is now funded, show the revised matching deposit and share and obtain agreement on the new terms. If it remains absent or empty and the confirmed terms still apply, continue to the creation link. A pending confirmation or lookup ends the plan at that question.
 
