@@ -40,7 +40,7 @@ The DApp needs these changes:
 
 ## Validation Checklist
 
-- Record the SDK build and delivery URL. Check the registered preview, the iframe document and the SDK script response in order.
+- Compare the deployed script bytes with the pinned build, then check which provider the connector selected inside the iframe and in a standalone tab. Check the registered preview, the iframe document and the SDK script response in order.
 - Run the skill's read-only discovery probe in the DApp frame to inspect the announced provider and compare it with `window.ethereum`.
 - Wallet connection (`eth_requestAccounts`) works
 - Transaction signing and chain switching events work

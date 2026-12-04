@@ -16,7 +16,7 @@ You will receive an **API Key** (UUID) for testing.
 
 ## 2. Integrate the SDK
 
-**Single source of truth:** The SDK is maintained in the Ring Wallet project as **`public/dappsdk.js`** (served at `/dappsdk.js` when the wallet is deployed). All injection and path references in code go through `src/server/dappsdk.ts`. Use a pinned SDK build from the wallet team.
+**SDK source:** The Ring Wallet project maintains **`public/dappsdk.js`**. An individual wallet deployment may serve that asset at `/dappsdk.js`; verify the response on the intended origin. All injection and path references in code go through `src/server/dappsdk.ts`. Use a pinned SDK build from the wallet team.
 
 ### 2.1 Add `dappsdk.js` to your project
 
@@ -115,11 +115,38 @@ curl --silent --show-error --location --dump-header - --output /dev/null "$DAPP_
   grep -Ei '^(HTTP/|content-type:|content-security-policy(-report-only)?:|x-frame-options:)'
 ```
 
-Use the headers on the actual document response. A `Content-Security-Policy-Report-Only` header reports violations but does not grant framing permission or override X-Frame-Options. Use an enforced ancestor policy on the intended route. Test the SDK source URL separately for a successful JavaScript response.
+Use the headers on the actual document response. A `Content-Security-Policy-Report-Only` header reports violations but does not grant framing permission or override X-Frame-Options. Use an enforced ancestor policy on the intended route. Test the SDK source URL separately. Set `SDK_URL` to the actual deployed script and compare its body with the release file, whether it is self-hosted or wallet-hosted:
+
+```sh
+curl --fail --silent --show-error --location --output served-dappsdk.js "$SDK_URL" &&
+  cmp served-dappsdk.js public/dappsdk.js
+```
+
+A successful comparison verifies delivery of those bytes. If you see 404 or a 200 HTML fallback, correct the URL or deploy the pinned script under your own origin. Then inspect the browser's script-policy errors and verify provider discovery.
 
 In Next.js inspect the preview's final HTML response as well as the root layout or custom document. A page served through a CDN can have additional headers. In a nonce-based setup, carry the request's nonce onto the SDK Script and preserve it for the framework's own scripts. A hosted URL which returns an HTML fallback or an HTTP error cannot provide a wallet; use the verified local build before debugging connector selection.
 
 These snippets show the SDK source only. Preserve any nonces or hashes required by the app. Send an enforced HTTP `frame-ancestors` policy on the DApp page as described below.
+
+For a Next.js app that sets headers in `next.config.mjs`, the example below adds the ancestor policy to one public page. Replace the path with the pathname registered with the wallet team. If middleware or the CDN already emits CSP, merge the directive into that existing policy at its source. Keep the effective script policy compatible with the SDK and the Next.js loader.
+
+```js
+export default {
+  async headers() {
+    return [
+      {
+        source: '/wallet-preview',
+        headers: [
+          {
+            key: 'Content-Security-Policy',
+            value: "frame-ancestors 'self' https://wallet.ring.exchange",
+          },
+        ],
+      },
+    ];
+  },
+};
+```
 
 ### 2.4 What the SDK Injects
 
@@ -139,7 +166,7 @@ window.ethereum.isRingWallet; // true
 
 **EIP-6963 Provider Discovery**
 
-The SDK announces Ring Wallet via the standard EIP-6963 event mechanism, so libraries like wagmi v2+ and RainbowKit v2+ detect it automatically.
+The SDK announces Ring Wallet via EIP-6963. Discovery-enabled connectors in wagmi and RainbowKit can subscribe to that event.
 
 | Field  | Value                       |
 | ------ | --------------------------- |
@@ -165,9 +192,9 @@ window.removeEventListener('eip6963:announceProvider', inspectProvider);
 
 The fixed Ring SDK announces synchronously in response to this event. In a wallet iframe its provider should be the default. On a standalone page with an existing extension, Ring can announce while the extension remains the default. Match the expected RDNS to the actual SDK build and use wallet selection for user consent. Self-reported metadata cannot authenticate a wallet origin.
 
-### 2.5 Done
+### 2.5 Check the connector
 
-If your DApp uses standard Ethereum libraries (wagmi, ethers.js, web3.js, RainbowKit, etc.), **no further code changes are needed**. The SDK sets up `window.ethereum` and announces via EIP-6963 automatically.
+After the SDK loads, compare the EIP-1193 provider selected by the connector with the provider in the EIP-6963 announcement. A connector initialized too early, or one that remembers a previous extension, can still select the wrong wallet. Run the probe in the registered iframe and then in a standalone tab. Check the announcement, the default provider and the connector selection separately before requesting accounts.
 
 ### 2.6 X-Frame-Options (allow iframe embedding)
 

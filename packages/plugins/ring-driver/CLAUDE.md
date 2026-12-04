@@ -11,6 +11,8 @@ This plugin plans Ring Swap swaps and liquidity positions, checks Ring Swap liqu
 - **swap-planner**: Swap planning, Ring Swap liquidity check and estimate, swap deep link
 - **liquidity-planner**: Ring Swap (full-range, 0.30% fee) position planning, pool share, historical fee estimate, impermanent loss, position deep link
 
+Use the shared network table for unsupported-chain choices. Opening liquidity deposits require confirmed amounts and a fresh pair check before sharing a creation link.
+
 ### Shared References (./references/)
 
 - **chains.md**: Chains with Ring Swap deployments, `chain` URL values, RPC URLs, contracts, token tables, read-only call templates

@@ -77,7 +77,7 @@ Validate before any RPC call, shell command, or transaction:
 
 ## Ring Swap Router (TypeScript + viem)
 
-Take the intended chain from trusted service configuration or the user's choice and compare it with the RPC chain ID. Select all three contracts from its deployment row and show the actual approval spender alongside the input token, exact raw amount and recipient. For an unspecified chain, ask for it before preparing an approval. Explain the two independent checks when handing off code: anyone can create a pair, and the router trusts the supplied wrappers. Bind the path endpoints to the authorized input and output assets, verify the registered wrapper for each element and find each pair on the same chain. A treasury service must enforce its own amount limits, recipient and minimum-output policy before any approval.
+Take the intended chain from trusted service configuration or the user's choice and compare it with the RPC chain ID. Select all three contracts from its deployment row and show the actual approval spender alongside the input token, exact raw amount and recipient. For an unspecified chain, ask for it before preparing an approval. For example, choosing Ethereum (chain ID 1) selects the direct spender `0x39d1d8fcC5E6EEAf567Bce4e29B94fec956D3519` from the official deployment table. An audit can describe those checks while waiting for the caller to identify the chain. Explain the two independent checks when handing off code: anyone can create a pair, and the router trusts the supplied wrappers. Bind the path endpoints to the authorized input and output assets, verify the registered wrapper for each element and find each pair on the same chain. A treasury service must enforce its own amount limits, recipient and minimum-output policy before any approval.
 
 Router paths are **FewToken addresses**, not the underlying tokens. Passing underlying addresses makes `getAmountsOut` and the swap revert. For native-token swaps, the first (`swapExactETHForTokens`) or last (`swapExactTokensForETH`) path element must be the chain's wrapped-native FewToken, and the router reverts with `SwapV2Router: INVALID_PATH` otherwise.
 
@@ -87,6 +87,7 @@ import {
   createWalletClient,
   getAddress,
   http,
+  isAddress,
   parseAbi,
   zeroAddress,
   type Address,
@@ -94,7 +95,8 @@ import {
 import { privateKeyToAccount } from 'viem/accounts';
 import { mainnet, bsc, hyperEvm, megaeth } from 'viem/chains';
 
-// Direct Ring Swap Router deployments from the official registry. Request bodies cannot override them.
+// Direct underlying-token swaps only: https://docs.ring.exchange/contracts/v2/deployments
+// Set RING_CHAIN_ID to the user's chosen network. Request bodies cannot override its spender.
 const directDeployments = [
   {
     chain: mainnet,
@@ -229,7 +231,10 @@ export async function assertCanonicalFewToken(
   return underlying;
 }
 
-/** Every element canonical, every hop an existing Ring Swap pair. */
+// token() identifies the underlying the candidate claims. getWrappedToken(underlying)
+// authenticates the candidate because the direct router itself trusts the supplied path.
+// getPair authenticates the pool for each adjacent pair. Anyone can create a pair, so
+// registration alone cannot establish the identity of either wrapper.
 export async function assertCanonicalPath(
   path: readonly Address[],
   reportedPools?: readonly Address[],
@@ -254,11 +259,21 @@ export async function assertCanonicalPath(
   }
 }
 
-// Check a reported aggregator leg against Ring's factories, independently of its execution router.
-export async function verifyRingV2Leg(
-  underlyings: readonly Address[],
-  reportedPools: readonly Address[]
-) {
+// Parse the aggregator's JSON before accepting any Ring participation claim.
+function legAddresses(values: unknown): Address[] {
+  if (!Array.isArray(values)) throw new Error('Expected an array of leg addresses');
+  return Array.from(values, (value: unknown) => {
+    if (typeof value !== 'string' || !isAddress(value) || value === zeroAddress)
+      throw new Error('Invalid leg address');
+    return getAddress(value);
+  });
+}
+
+export async function verifyRingV2Leg(underlyingAssets: unknown, quotedPools: unknown) {
+  const underlyings = legAddresses(underlyingAssets);
+  const reportedPools = legAddresses(quotedPools);
+  if (underlyings.length < 2 || reportedPools.length !== underlyings.length - 1)
+    throw new Error('Incomplete pool list');
   await checkRpcChain();
   const blockNumber = await publicClient.getBlockNumber();
   await requireCode([RING.factory, RING.fewFactory], blockNumber);
@@ -447,7 +462,7 @@ Aggregator rules:
 - After quoting, check the actual split and intermediate hops returned. On each claimed Ring v2 hop, a zero wrapper or a zero pair rules that hop out. Reject that route; rerun the comparison if another route is needed. A quote from a source-filtered request cannot override these reads.
 
 - A source filter is a request, not a guarantee. Both APIs return a route even when Ring is unavailable: Velora v5 ignores `includeDEXS` outright, and an unknown source name is dropped silently. Read the response and confirm every leg's exchange is the Ring source (`ringswap` for KyberSwap, `ringv2` for Velora) before calling it a Ring route.
-- The routing integration handles wrapping and redemption; the user supplies underlying assets. For a reported Ring v2 leg, call `verifyRingV2Leg(underlyings, reportedPools)` with the leg’s ordered assets and pool addresses. It checks the chain, resolves each wrapper and compares each pool with the factory. Stop on a zero mapping or a mismatched pool. Compare the underlying balance of the leg's final wrapper with the amount to be redeemed. If hop data is absent, mark Ring participation unverified.
+- The routing integration handles wrapping and redemption; the user supplies underlying assets. For a reported Ring v2 leg, call `verifyRingV2Leg(underlyings, reportedPools)` with the leg’s ordered assets and pool addresses. It checks the chain, resolves each wrapper and compares each pool with the factory. Stop on a zero mapping or a mismatched pool. Compare the underlying balance of the leg's final wrapper with the amount to be redeemed. A purported Ring leg with missing or malformed ordered assets or pools cannot be verified. Require one reported pool per adjacent asset pair, in order, and compare each with the on-chain result before accepting the leg. A direct route built locally can discover pools from the factory without accepting pool claims from an API.
 - Build with the aggregator's documented endpoint. Compare the transaction target and ERC-20 allowance spender separately with the aggregator's official deployment for that chain and API version. Extract the input, minimum output, recipient and any deadline from the built transaction and compare them with the accepted quote. Stop if the intended recipient, spending limit or minimum received cannot be verified.
 - Apply rules 4–6 above: exact approvals, slippage limit, simulation, explicit user confirmation. Simulation also catches a Ring Swap leg whose output exceeds the FewToken's underlying balance (rule 8).
 - Coverage changes and is pair-dependent. Re-run the Ring-only query for the exact token pair before telling a user that Ring liquidity is reachable on a chain.

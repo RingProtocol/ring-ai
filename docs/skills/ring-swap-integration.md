@@ -25,6 +25,7 @@ This skill helps you:
 
 - **Choose the integration path**: aggregator, Ring Swap Router, Ring v2 SDK, Solidity, or a deep link for human users
 - **Build safe swap flows**: Resolve FewTokens through `FewFactory`, validate every pair, quote with `getAmountsOut`, apply slippage and a deadline, approve the exact amount, simulate, then send
+- **Verify an aggregator quote**: Require ordered assets and one reported pool per hop. Check each pool against the factory on the selected chain before accepting Ring participation.
 - **Use the right contracts**: Router, factory, and `FewFactory` addresses for Ethereum, BNB Chain, HyperEVM, and MegaETH
 - **Avoid known pitfalls**: Original-token paths, untrusted paths, fee-on-transfer tokens, and the Ring v2 SDK's MegaETH gap
 

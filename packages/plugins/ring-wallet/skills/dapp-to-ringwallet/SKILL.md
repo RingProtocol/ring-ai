@@ -13,11 +13,11 @@ metadata:
 
 A DApp in Ring Wallet runs in an iframe. Register the DApp, load the provider before the app's wallet connector starts, then verify the deployed page inside the wallet.
 
-For a new installation, confirm the registered URL and the SDK delivery mode first. For an existing integration, start with the first failed step in the test below. Give the team the file or HTTP response to change, the expected result and the check that establishes that the fix worked.
+For a new installation, follow the steps below in order. For an existing deployment, use the registered preview to identify the first failing request. Record the final document URL, the response headers and the script URL that the browser actually loaded.
 
 ## Register a test DApp
 
-Send the Ring Wallet team the DApp name, public HTTPS URL and a 256×256 PNG or SVG logo URL. Use the test key (UUID) they issue to preview the registered DApp. The key is for finding the test DApp, not a signer or wallet credential.
+Send the Ring Wallet team the DApp name, public HTTPS URL and a 256×256 PNG or SVG logo URL. Use the test key (UUID) they issue to preview the registered DApp. Open `https://wallet.ring.exchange/?testdapp=YOUR_API_KEY` with that UUID and select the registered entry. Opening the DApp URL in a separate tab is a standalone test; it does not exercise the wallet parent.
 
 ## Load the SDK before the app bundle
 
@@ -28,7 +28,7 @@ Prefer a self-hosted, version-pinned copy of the official Ring Wallet SDK. Obtai
 | DApp origin   | `<script src="/dappsdk.js"></script>`                             | `'self'`                       |
 | Wallet origin | `<script src="https://wallet.ring.exchange/dappsdk.js"></script>` | `https://wallet.ring.exchange` |
 
-For HTML or Vite, put the tag in `index.html` before the first app bundle. In Next.js use `next/script` with `strategy="beforeInteractive"` in the App Router root layout (`app/layout.tsx`) or the Pages Router custom document (`pages/_document.tsx`). Use the same SDK URL as the plain HTML tag, for example `<Script src="/dappsdk.js" strategy="beforeInteractive" />`. Select the entry point used by each app. After deployment, inspect the actual document and the SDK response in the browser. A component effect runs too late for connectors that discover providers during initialization.
+For HTML or Vite, put the tag in `index.html` before the first app bundle. In Next.js use `next/script` with `strategy="beforeInteractive"` in the App Router root layout (`app/layout.tsx`) or the Pages Router custom document (`pages/_document.tsx`). Use the same SDK URL as the plain HTML tag, for example `<Script src="/dappsdk.js" strategy="beforeInteractive" />`. The installed [framework examples](references/dapp-integration.md#22-add-the-script-tag) contain the complete layouts for both routers. Whichever router serves the registered URL, configure both its document's frame permissions and the script source for the selected delivery mode. After deployment, inspect the actual document and the SDK response in the browser. A component effect runs too late for connectors that discover providers during initialization.
 
 ## Allow the registered page to load in the wallet
 
@@ -50,7 +50,13 @@ Use the Network panel on the registered page after redirects. Report-only polici
 Content-Security-Policy: script-src 'self'; frame-ancestors 'self' https://wallet.ring.exchange
 ```
 
-For a verified wallet-hosted script, add its origin to the effective script source list. Keep the DApp's own nonce or hash policy, including the nonce on a Next.js Script if required. A second, more restrictive CSP header still applies. A working frame with a missing provider points to the SDK request, load order or connector; changing frame permissions alone cannot fix that.
+If the static page instead uses a verified wallet-hosted script, the corresponding response is:
+
+```http
+Content-Security-Policy: script-src 'self' https://wallet.ring.exchange; frame-ancestors 'self' https://wallet.ring.exchange
+```
+
+These static examples show which origin loads the script and which origin can embed the page. Keep the DApp's own nonce or hash policy, including the nonce on a Next.js Script if required. A second, more restrictive CSP header still applies. To locate the blocking layer, inspect the document's final GET response and then the SDK's final GET response separately. Compare the deployed SDK bytes with the pinned build. A working iframe with a failed script request points to the SDK URL or script policy. If the SDK loaded, inspect announcements in the frame before changing the connector.
 
 ## Verify provider discovery
 

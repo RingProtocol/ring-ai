@@ -34,27 +34,7 @@ Shared data: `references/chains.md` (chains, `chain` URL values, RPC URLs, Ring 
 | Amount       | Yes                    | `1.5` (in input-token units)           |
 | Chain        | Yes (default Ethereum) | Ethereum, BNB Chain, HyperEVM, MegaETH |
 
-If anything is missing, ask with `AskUserQuestion`:
-
-```json
-{
-  "questions": [
-    {
-      "question": "Which chain do you want to swap on?",
-      "header": "Chain",
-      "options": [
-        { "label": "Ethereum", "description": "Deepest Ring Swap liquidity" },
-        { "label": "HyperEVM", "description": "Ring Swap pairs with WHYPE and stablecoins" },
-        { "label": "BNB Chain", "description": "Ring Swap WBNB/ETH pair" },
-        { "label": "MegaETH", "description": "Ring Swap WETH/USDm pair" }
-      ],
-      "multiSelect": false
-    }
-  ]
-}
-```
-
-If the user names a chain without Ring Swap (for example Base or Arbitrum), say that Ring Swap is not deployed there and stop, or offer one of the four chains.
+Ask for any missing inputs. If the chain needs choosing or the requested chain is unsupported, read the **Chains** table in the installed `references/chains.md`. Present every network name and chain ID from that table as choices (use the same rows for an interactive picker or a text reply). For an unsupported chain, explain that Ring Swap has no deployment there. Wait for the user to select a network before looking up tokens, quoting or creating a link. Resolve both assets on the selected network; a symbol or contract address supplied for the original network does not identify the asset on another one.
 
 ### Step 2: Validate Inputs
 

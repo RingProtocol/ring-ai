@@ -21,7 +21,7 @@ Shared data: `references/chains.md` (chains, `chain` URL values, RPC URLs, Ring 
 
 - Ring Swap is a constant-product AMM (Uniswap V2 math). Every position is **full range**; there is no price range or fee tier to choose. Each swap pays a **0.30%** fee into the pool. LPs share fee growth in proportion to their position, subject to any active protocol fee.
 - Pairs hold **FewTokens**. The Ring app wraps the user's underlying tokens (USDC, WETH, ...) into FewTokens when adding liquidity and unwraps them when removing it.
-- Deposits must match the pool's current reserve ratio. The user enters one amount and the app computes the other.
+- A funded pool requires proportional deposits. The user enters one amount and the app computes the other. In an empty pool the two amounts instead determine its opening price.
 - LP tokens represent the position. Removing liquidity returns both tokens at the then-current ratio plus accumulated fees.
 - Removing liquidity unwraps both FewTokens, and unwrapping transfers the underlying held by each FewToken contract. That balance is shared by every Ring Swap pair and holder of the FewToken; a withdrawal larger than it reverts. Reserves are FewToken balances and can be larger than the underlying available to withdraw.
 - Scope: Ring Swap on Ethereum, BNB Chain, HyperEVM, and MegaETH. Other position types shown in the Ring app are outside this skill.
@@ -132,9 +132,17 @@ For a price change ratio `r` between the two tokens, a full-range constant-produ
 
 Fees offset impermanent loss only if accumulated fees exceed it. Stablecoin pairs have low impermanent loss while both tokens hold their peg, and large losses if one depegs.
 
-When a user requests a range or fee tier, explain the full-range, fixed-fee alternative and how that changes their exposure. Give an impermanent-loss scenario from the table. Ask for a deposit amount if needed, and explain which reserves set the matching deposit and pool share. Historical fee income also needs observed volume. Leave each estimate pending until its inputs are available.
+When someone requests a range or fee tier, explain the full-range, fixed-fee exposure and give an impermanent-loss scenario from the table. Ask whether that position meets their goal. Size it according to the observed state:
 
-For a new pair, there is no reserve ratio or trading history. The user's proposed deposits set the opening ratio, in human-readable units. Compare it with the market ratio and explain both the immediate arbitrage risk and subsequent full-range impermanent loss. Ask the user to confirm the two amounts and their implied initial price before generating or opening a creation link. When they confirm, recheck the factory pair and the ratio. If another depositor created or funded the pool in the meantime, size the deposit from the current reserves. Ask for confirmation in the user's token units, for example “Do you confirm these amounts of A and B at this opening price in B per A?” If the proposed amounts or ratio change, confirm the new terms.
+| State on the chosen chain      | What the user can decide                                                                                                                                                                                                                                                      |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Funded pair                    | With both mapped reserves and one proposed deposit amount, show the matching amount and approximate post-deposit share from Step 5. With only the reserves, show the match **per unit** and ask how much they want to deposit.                                                |
+| State or reserves unknown      | Ask for the chain-specific RPC or block-tagged snapshot and the missing deposit amount. Walk through the Step 5 example as a **hypothetical** estimate so the user can see what a full-range position buys. Keep their actual amounts, share and volume-based income pending. |
+| Pair absent or confirmed empty | Obtain both intended deposits in token units. Show the opening price as B per A, ask the user to compare it with the external market, and explain how an arbitrage trade at a different price affects their deposit. There is no historical fee income to estimate.           |
+
+For an opening position, confirm **both amounts and the initial price before generating or opening a creation link**. The first mint permanently locks 1,000 raw LP units, so the first provider's share is below 100%. For standard tokens in a truly empty pool, let `L = floor(sqrt(rawA × rawB))`. If `L <= 1000`, the first mint cannot succeed. Otherwise the depositor receives `L − 1000` out of `L` total raw LP units. Use this only with known decimals and actual received amounts.
+
+After confirmation, repeat the factory lookup. For a newly discovered pair, read its token order, reserves and supply and check for balances already transferred. If it is now funded, show the revised matching deposit and share and obtain agreement on the new terms. If it remains absent or empty and the confirmed terms still apply, continue to the creation link. A pending confirmation or lookup ends the plan at that question.
 
 ### Step 8: Generate the Deep Link
 

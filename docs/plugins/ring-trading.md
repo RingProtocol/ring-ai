@@ -7,6 +7,8 @@ order: 5
 
 Integrate Ring Swap into a frontend, backend, agent, or smart contract: route through an aggregator that already sources Ring Swap, or call the Ring Swap Router directly with FewFactory checks.
 
+The swap example accepts a reported Ring leg only after checking its ordered assets and matching every reported pool against the selected factory.
+
 ## Installation
 
 ```bash

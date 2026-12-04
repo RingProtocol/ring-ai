@@ -45,7 +45,7 @@ The summary identifies the canonical wrappers, pair, quote and payout check. It 
 
 ## Supported Chains
 
-Ethereum, BNB Chain, HyperEVM, and MegaETH: the chains with Ring Swap deployments.
+When a requested chain is unsupported, the planner lists the names and IDs from its deployment reference and asks which network to use. It resolves token addresses on that network after selection.
 
 ## Related Resources
 

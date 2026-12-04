@@ -7,6 +7,8 @@ order: 7
 
 Plan Ring Swap swaps and liquidity positions, check Ring Swap liquidity on-chain, and open the result in the Ring app with parameters filled in.
 
+A network choice comes from the installed chain table. For a new liquidity position, the planner confirms the proposed amounts and opening price before producing a link.
+
 ## Installation
 
 ```bash
