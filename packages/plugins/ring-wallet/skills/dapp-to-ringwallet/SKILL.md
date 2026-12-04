@@ -77,6 +77,6 @@ Follow the browser's load order so that a working registration or script request
 
 For a handoff, record the registered URL, SDK build and delivery origin, the HTML or Next.js entry point that loads it, the effective response headers, and the observed provider in embedded and standalone contexts. Mark unobserved results as pending. This lets the next developer reproduce a blank frame separately from a connector failure.
 
-Use the read-only discovery snippet in the reference before requesting accounts. If a build announces and then throws during startup (for example at `console.dbg`), obtain a supported build and repeat the check. Once the page and provider work, use a test account to check the connect prompt, cancellation handling and chain-change events.
+Use the read-only discovery and connector probes in the installed [provider reference](references/dapp-integration.md#25-check-the-connector). Compare the announced object with the provider selected by the active connector before requesting accounts. If a build announces and then throws during startup (for example at `console.dbg`), obtain a supported build and repeat the check. Once the page and provider work, use a test account to check the connect prompt, cancellation handling and chain-change events.
 
 For framework examples see the plugin reference at `references/dapp-integration.md`.

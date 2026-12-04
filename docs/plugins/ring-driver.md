@@ -7,7 +7,7 @@ order: 7
 
 Plan Ring Swap swaps and liquidity positions, check Ring Swap liquidity on-chain, and open the result in the Ring app with parameters filled in.
 
-The funded-pool example sizes a deposit from either token using the observed reserve order. A network choice comes from the installed chain table. For a new liquidity position, the planner confirms the proposed amounts and opening price before producing a link.
+The funded-pool example sizes a deposit from either token using the token order, positive reserves and LP supply from a single block. A network choice comes from the installed chain table. For a new liquidity position, the planner confirms the proposed amounts and opening price before producing a link.
 
 ## Installation
 

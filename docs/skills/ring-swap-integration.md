@@ -24,7 +24,7 @@ Add a Ring Swap USDC -> ETH swap to my TypeScript backend on Ethereum
 This skill helps you:
 
 - **Choose the integration path**: aggregator, Ring Swap Router, Ring v2 SDK, Solidity, or a deep link for human users
-- **Preserve the minimum received**: Check the confirmed output floor and wrapper backing again before approval. Request a fresh quote for a changed input size.
+- **Preserve the minimum received**: Bind both path endpoints to the confirmed assets and check the full output backing, minimum received and deadline after each approval receipt. Request a fresh quote for a changed input size.
 - **Build safe swap flows**: Resolve FewTokens through `FewFactory`, validate every pair, quote with `getAmountsOut`, apply slippage and a deadline, approve the exact amount, simulate, then send
 - **Verify an aggregator quote**: Require ordered assets and one reported pool per hop. Check each pool against the factory on the selected chain before accepting Ring participation.
 - **Use the right contracts**: Router, factory, and `FewFactory` addresses for Ethereum, BNB Chain, HyperEVM, and MegaETH

@@ -45,15 +45,15 @@
     },
     "packages/plugins/ring-driver": {
       "name": "@ring/ring-driver",
-      "version": "1.0.5",
+      "version": "1.0.6",
     },
     "packages/plugins/ring-trading": {
       "name": "@ring/ring-trading",
-      "version": "2.1.6",
+      "version": "2.1.7",
     },
     "packages/plugins/ring-wallet": {
       "name": "@ringprotocol/ring-wallet",
-      "version": "0.1.6",
+      "version": "0.1.7",
     },
     "packages/plugins/uniswap-cca": {
       "name": "@uniswap/uniswap-cca",

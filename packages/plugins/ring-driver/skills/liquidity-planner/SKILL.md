@@ -79,7 +79,7 @@ Use the templates in `references/chains.md`.
 
 1. `fwA = FewFactory.getWrappedToken(tokenA)`, `fwB = FewFactory.getWrappedToken(tokenB)`. A zero address means Ring Swap cannot hold that token; stop and tell the user.
 2. `pair = Factory.getPair(fwA, fwB)`.
-   - **Pair exists:** read `token0()`, `token1()`, `getReserves()` and `totalSupply()` at the same block. If both reserves and supply are zero, check each wrapper’s `balanceOf(pair)` for balances already transferred to the pair. Only an empty pair can use the proposed amounts as its opening ratio. Apply the same opening-price confirmation as for an absent pair. If supply and reserves do not describe a funded pool or an empty one, stop and inspect its balances before sizing a deposit.
+   - **Pair exists:** read `token0()`, `token1()`, `getReserves()` and `totalSupply()` at the same block. If both reserves and supply are zero, check each wrapper’s `balanceOf(pair)` for balances already transferred to the pair. Only an empty pair can use the proposed amounts as its opening ratio. Apply the opening-price confirmation in Step 7 before sharing a link. If supply and reserves do not describe a funded pool or an empty one, stop and inspect its balances before sizing a deposit.
    - **No pair:** the first deposit creates the pair and **sets its initial price**. Warn that a deposit at a ratio different from the market price is immediately arbitraged at the depositor's expense, and get explicit confirmation before continuing.
 3. Only describe a pair as a Ring Swap pool if both FewTokens came from step 1. Factory pairs are permissionless and are not listing signals.
 4. Read the underlying held by each FewToken contract: `tokenA.balanceOf(fwA)` and `tokenB.balanceOf(fwB)` (template in `references/chains.md`). A deposit adds to these balances, and every holder of the FewToken withdraws from them. Report them next to the pair's reserves. If a balance is smaller than the pair's reserve of that token, tell the user that withdrawals depend on that shared balance and revert once other holders have withdrawn it.
@@ -94,12 +94,16 @@ With reserves `rA`, `rB` (raw units, mapped through `token0()`):
 - Pool share after deposit: `share ≈ amountA / (rA + amountA)`.
   Use integer raw units for the matching amount, then apply each underlying token's decimals for display. For example, suppose a pool holds 80 units of A (18 decimals) and 12,000 units of B (6 decimals). A deposit of 2 A needs `(2 × 10^18) × (12,000 × 10^6) / (80 × 10^18) = 300 × 10^6` raw B, or 300 B. The estimated share is `2 / (80 + 2) ≈ 2.44%`. This example assumes proportional deposits, positive reserves and no transfer fees. If a reserve or the deposit amount is unknown, illustrate the calculation separately from the user's pending estimate. If either reserve is zero, an existing pair address alone cannot supply a price.
 
-For a funded pair, the following calculation accepts either deposit side. Supply the two canonical wrapper addresses from the chain's `FewFactory.getWrappedToken` reads. Obtain the pair's token order and both reserves at the same block. Parse the deposit with its own underlying token's decimals and format the returned raw amount with the other token's decimals.
+For a funded pair, the following calculation accepts either deposit side. Supply the two canonical wrapper addresses from the chain's `FewFactory.getWrappedToken` reads. Use the complete same-block factory and pair reads in the installed [chain reference](references/chains.md#on-chain-reads). Carry that block number into the snapshot with token0, token1, both reserves and the pair’s LP total supply. A timestamp from getReserves() records the pair’s last update and cannot identify the RPC block. Parse the deposit with its own underlying token's decimals and format the returned raw amount with the other token's decimals.
 
 ```javascript
 function matchFundedDeposit(snapshot, depositWrapper, otherWrapper, amountIn) {
   if (!snapshot) throw new Error('Pair snapshot required');
-  const { token0, token1, reserve0, reserve1 } = snapshot;
+  const { blockNumber, token0, token1, reserve0, reserve1, totalSupply } = snapshot;
+  if (typeof blockNumber !== 'bigint' || blockNumber < 0n)
+    throw new Error('Use a snapshot from an identified block');
+  if (typeof totalSupply !== 'bigint' || totalSupply <= 0n)
+    throw new Error('Funded pair with positive LP supply required');
   if (![reserve0, reserve1, amountIn].every((n) => typeof n === 'bigint' && n > 0n))
     throw new Error('Positive reserves and a deposit amount are required');
   const [a, b, first, second] = [depositWrapper, otherWrapper, token0, token1].map((v) =>
@@ -162,7 +166,7 @@ When someone requests a range or fee tier, explain the full-range, fixed-fee exp
 
 For an opening position, confirm **both amounts and the initial price before generating or opening a creation link**. If discussing potential loss before the first deposit, show an illustrative relative-price move from Step 7. Qualify any fee estimate with the observed volume period. The first mint permanently locks 1,000 raw LP units, so the first provider's share is below 100%. For standard tokens in a truly empty pool, let `L = floor(sqrt(rawA × rawB))`. If `L <= 1000`, the first mint cannot succeed. Otherwise the depositor receives `L − 1000` out of `L` total raw LP units. Use this only with known decimals and actual received amounts.
 
-After confirmation, repeat the factory lookup. For a newly discovered pair, read its token order, reserves and supply and check for balances already transferred. If it is now funded, show the revised matching deposit and share and obtain agreement on the new terms. If it remains absent or empty and the confirmed terms still apply, continue to the creation link. A pending confirmation or lookup ends the plan at that question.
+After confirmation, repeat the factory lookup at a fresh block as in Step 4. For a newly discovered pair, read its token order, reserves and supply and check for balances already transferred. If it is now funded, show the revised matching deposit and share and obtain agreement on the new terms. If it remains absent or empty and the confirmed terms still apply, continue to the creation link. A pending confirmation or lookup ends the plan at that question.
 
 ### Step 8: Generate the Deep Link
 

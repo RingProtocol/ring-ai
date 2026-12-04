@@ -16,7 +16,7 @@ Ring Swap is a Uniswap V2-compatible AMM whose pairs hold FewTokens (1:1 wrapper
 
 - **swap-integration**: Integration paths, contract addresses, safety rules (canonical FewToken check, permissionless pairs, router path validation, approval spenders), viem and Solidity examples, SDK version pitfalls, aggregator coverage, and troubleshooting.
 
-For external aggregator legs, require arrays of underlying assets and reported pools and match every hop on-chain. Direct quotes discover their pools from the factory and verify output backing against the confirmed minimum before approval.
+For external aggregator legs, require arrays of underlying assets and reported pools and match every hop on-chain. Direct quotes discover their pools from the factory and verify output backing against the confirmed minimum before approval and after each receipt.
 
 ### Agents (./agents/)
 

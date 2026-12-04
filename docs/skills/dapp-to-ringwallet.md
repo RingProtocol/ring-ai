@@ -41,7 +41,7 @@ The DApp needs these changes:
 ## Validation Checklist
 
 - Compare the deployed script bytes with the pinned build, then check which provider the connector selected inside the iframe and in a standalone tab. Check the registered preview, the iframe document and the SDK script response in order.
-- If an extension locks the default provider, select the announced Ring provider in the connector. Run the skill's read-only discovery probe in the DApp frame to inspect the announced provider and compare it with `window.ethereum`.
+- If an extension locks the default provider, select the announced Ring provider in the connector. Use the connector probe with its underlying provider. Run the skill's read-only discovery probe in the DApp frame to inspect the announced provider and compare it with `window.ethereum`.
 - Wallet connection (`eth_requestAccounts`) works
 - Transaction signing and chain switching events work
 - DApp is embeddable at `https://wallet.ring.exchange/?testdapp=YOUR_API_KEY`

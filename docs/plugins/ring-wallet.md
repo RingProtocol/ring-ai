@@ -7,7 +7,7 @@ order: 8
 
 Integrate a DApp into Ring Wallet: load the official `dappsdk.js`, use the EIP-1193 / EIP-6963 provider, and configure the headers Ring Wallet's iframe needs.
 
-The discovery example distinguishes an announced Ring provider from a browser-protected default provider. The installation reference includes a Next.js response-header example for the registered page and a check that compares the deployed SDK with the pinned file.
+The discovery example distinguishes an announced Ring provider from a browser-protected default provider and the provider selected by the connector. The installation reference includes a Next.js response-header example for the registered page and a check that compares the deployed SDK with the pinned file.
 
 ## Installation
 

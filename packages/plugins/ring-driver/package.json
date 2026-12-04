@@ -1,6 +1,6 @@
 {
   "name": "@ring/ring-driver",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "private": true,
   "description": "Plan Ring Swap swaps and liquidity positions and open them in the Ring app",
   "author": {

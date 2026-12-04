@@ -171,9 +171,9 @@ async function requireCode(addresses: readonly Address[], blockNumber: bigint) {
 }
 
 // The registry identifies the trusted router. Its getters cross-check the selected factories.
-async function verifyDeployment() {
+async function verifyDeployment(atBlock?: bigint) {
   await checkRpcChain();
-  const blockNumber = await publicClient.getBlockNumber();
+  const blockNumber = atBlock ?? (await publicClient.getBlockNumber());
   await requireCode([RING.router, RING.factory, RING.fewFactory], blockNumber);
   const [factory, fewFactory] = await Promise.all([
     publicClient.readContract({
@@ -238,12 +238,21 @@ export async function assertCanonicalFewToken(
 export async function assertCanonicalPath(
   path: readonly Address[],
   reportedPools?: readonly Address[],
-  blockNumber?: bigint
+  blockNumber?: bigint,
+  endpoints?: readonly [Address, Address]
 ): Promise<void> {
   if (path.length < 2) throw new Error('Path needs at least two FewTokens');
   if (reportedPools && reportedPools.length !== path.length - 1)
     throw new Error('Incomplete pool list');
-  for (const fw of path) await assertCanonicalFewToken(fw, blockNumber);
+  for (const [index, wrapper] of path.entries()) {
+    const underlying = await assertCanonicalFewToken(wrapper, blockNumber);
+    if (endpoints) {
+      if (index === 0 && getAddress(underlying) !== getAddress(endpoints[0]))
+        throw new Error('Input endpoint differs from confirmed asset');
+      if (index === path.length - 1 && getAddress(underlying) !== getAddress(endpoints[1]))
+        throw new Error('Output endpoint differs from confirmed asset');
+    }
+  }
   for (let i = 0; i < path.length - 1; i++) {
     const pair = await publicClient.readContract({
       address: RING.factory,
@@ -326,7 +335,7 @@ export async function quoteExactIn(
     await canonicalFewToken(tokenIn, blockNumber),
     await canonicalFewToken(tokenOut, blockNumber),
   ];
-  await assertCanonicalPath(path, undefined, blockNumber);
+  await assertCanonicalPath(path, undefined, blockNumber, [tokenIn, tokenOut]);
   const quotedOut = await readPayableQuote(tokenOut, path, amountIn, blockNumber);
   if (requestedMinOut > quotedOut) throw new Error('Quote below requested minimum');
   const slippageFloor = (quotedOut * (10_000n - slippageBps)) / 10_000n;
@@ -346,22 +355,35 @@ export async function quoteExactIn(
   };
 }
 
-/** ERC-20 -> ERC-20 through the Ring Swap Router. Call only after the user confirms the quote. */
-export async function executeExactIn(
-  quote: Awaited<ReturnType<typeof quoteExactIn>>,
-  recipient: Address
-) {
-  // Pass only the confirmed result of quoteExactIn, never a quote from request JSON.
-  const { tokenIn, amountIn } = quote;
-  if (quote.chainId !== RING.chain.id || quote.router !== RING.router) {
-    throw new Error('Quote belongs to a different chain or router');
-  }
-  const approvalBlock = await verifyDeployment();
-  await assertCanonicalPath(quote.path, undefined, approvalBlock);
-  if (getAddress(recipient) === zeroAddress) throw new Error('Invalid recipient');
-  if (quote.deadline <= BigInt(Math.floor(Date.now() / 1000))) throw new Error('Quote expired');
-  const currentOut = await readPayableQuote(quote.tokenOut, quote.path, amountIn, approvalBlock);
+type ConfirmedQuote = Awaited<ReturnType<typeof quoteExactIn>>;
+
+async function checkConfirmedQuote(quote: ConfirmedQuote, minedAt?: bigint) {
+  // Use the current mined block, including after a receipt. A lagging RPC cannot validate it.
+  const block = await publicClient.getBlock({ blockTag: 'latest' });
+  if (minedAt !== undefined && block.number < minedAt)
+    throw new Error('RPC head is behind the approval receipt');
+  if (quote.deadline <= block.timestamp || quote.deadline <= BigInt(Math.floor(Date.now() / 1000)))
+    throw new Error('Quote expired');
+  await verifyDeployment(block.number);
+  await assertCanonicalPath(quote.path, undefined, block.number, [quote.tokenIn, quote.tokenOut]);
+  const currentOut = await readPayableQuote(
+    quote.tokenOut,
+    quote.path,
+    quote.amountIn,
+    block.number
+  );
   if (currentOut < quote.amountOutMin) throw new Error('Current quote below confirmed minimum');
+}
+
+/** ERC-20 -> ERC-20. Pass a quote created by this service and approved by the user. */
+export async function executeExactIn(quote: ConfirmedQuote, recipient: Address) {
+  if (!quote.tokenOut)
+    throw new Error('Request a new quote and confirm its output asset and terms');
+  const { tokenIn, amountIn } = quote;
+  if (quote.chainId !== RING.chain.id || quote.router !== RING.router)
+    throw new Error('Quote belongs to a different chain or router');
+  if (getAddress(recipient) === zeroAddress) throw new Error('Invalid recipient');
+  await checkConfirmedQuote(quote);
   const account = privateKeyToAccount(process.env.PRIVATE_KEY as `0x${string}`);
   const walletClient = createWalletClient({
     account,
@@ -394,11 +416,12 @@ export async function executeExactIn(
         args: [account.address, RING.router],
       });
       if (receipt.status !== 'success' || approved !== value) throw new Error('Approval failed');
+      // Verify the confirmed terms after each mined approval, before the next simulation.
+      await checkConfirmedQuote(quote, receipt.blockNumber);
     }
   }
 
-  // An approval may have been mined since quoting. Keep the confirmed minimum and deadline.
-  await assertCanonicalPath(quote.path);
+  // Each mined approval was checked above. Simulate with the original minimum and deadline.
   const { request } = await publicClient.simulateContract({
     account,
     address: RING.router,
@@ -417,7 +440,9 @@ A wrapper balance is a payout ceiling. If reserves quote more than that ceiling 
 
 This example uses standard ERC-20 transfers and the selected chain's factory mappings. Screen the assets before quoting: a transfer tax can leave a wrapper underfunded. An SDK-derived address is also insufficient to identify a deployment, particularly on MegaETH with SDK v1.0.0. Read the canonical wrapper and pair from their respective factories on the named chain.
 
-Native token variants:
+For an older saved quote without its output asset, ask the user to select both assets and request a new quote. Show the new input, expected and minimum received, recipient, router and deadline for confirmation before any approval. The existing four-argument `quoteExactIn` call still works.
+
+Native token variants use the same canonical-path, receipt and minimum-output checks. Select the native method for the requested direction. Verify `WETH()` and `fwWETH()` on the chain's direct router. For native output, check the full WETH backing of its FewToken before approving and after each receipt. Simulate the actual native method with the original recipient, minimum, deadline and transaction value.
 
 - **Native in:** `path = [canonicalFewToken(wrappedNative), canonicalFewToken(tokenOut)]`, call `swapExactETHForTokens(amountOutMin, path, to, deadline)` with `value: amountIn`. No approval.
 - **Native out:** `path = [canonicalFewToken(tokenIn), canonicalFewToken(wrappedNative)]`, approve `tokenIn` to the router, call `swapExactTokensForETH(amountIn, amountOutMin, path, to, deadline)`.

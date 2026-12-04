@@ -80,24 +80,41 @@ The manifest lists USDm with 6 decimals; the token contract returns 18 (checked 
 
 ## On-Chain Reads
 
-Read-only calls. Validate every address against `^0x[a-fA-F0-9]{40}$` and the chain against the table above before running them.
+Use a trusted RPC for the user's selected chain. Verify its numeric chain ID against the table and get both factory addresses from that same row. Validate addresses before passing them to a command. Pin one mined block for the entire snapshot. If the RPC cannot serve it, repeat the whole snapshot at another available block.
 
 ```bash
-# FewToken for an underlying token (zero address = Ring Swap cannot trade it)
-cast call "$FEW_FACTORY" "getWrappedToken(address)(address)" "$token_address" --rpc-url "$rpc_url"
+# Run these excerpts in the same Bash script, with chain_id selected from the table.
+set -eu
+actual_chain=$(cast chain-id --rpc-url "$rpc_url")
+[[ "$actual_chain" == "$chain_id" ]] || { echo "RPC chain mismatch" >&2; exit 1; }
+block=$(cast block-number --rpc-url "$rpc_url")
+zero=0x0000000000000000000000000000000000000000
 
-# Pair for two FewTokens (zero address = no direct pair)
-cast call "$FACTORY" "getPair(address,address)(address)" "$fw_a" "$fw_b" --rpc-url "$rpc_url"
+# Resolve both canonical wrappers first. Stop on a missing result or a zero wrapper.
+fw_a=$(cast call "$FEW_FACTORY" "getWrappedToken(address)(address)" "$token_a" --block "$block" --rpc-url "$rpc_url")
+fw_b=$(cast call "$FEW_FACTORY" "getWrappedToken(address)(address)" "$token_b" --block "$block" --rpc-url "$rpc_url")
+[[ "$fw_a" != "$zero" && "$fw_b" != "$zero" ]] || { echo "Unregistered asset" >&2; exit 1; }
+pair=$(cast call "$FACTORY" "getPair(address,address)(address)" "$fw_a" "$fw_b" --block "$block" --rpc-url "$rpc_url")
+[[ "$pair" != "$zero" ]] || { echo "No pair at block $block; confirm the opening terms"; exit 0; }
+```
 
-# Reserves and token order
-cast call "$pair" "getReserves()(uint112,uint112,uint32)" --rpc-url "$rpc_url"
-cast call "$pair" "token0()(address)" --rpc-url "$rpc_url"
+A zero pair has no readable reserves or supply. For a first deposit, follow the opening-price confirmation in the liquidity planner and repeat the lookup afterward. For a nonzero pair, collect the following fields at the same block:
 
-# Exact-input quote through the Ring Swap Router (path uses FewTokens)
-cast call "$ROUTER" "getAmountsOut(uint256,address[])(uint256[])" "$amount_in_wei" "[$fw_a,$fw_b]" --rpc-url "$rpc_url"
+```bash
+cast call "$pair" "token0()(address)" --block "$block" --rpc-url "$rpc_url"
+cast call "$pair" "token1()(address)" --block "$block" --rpc-url "$rpc_url"
+cast call "$pair" "getReserves()(uint112,uint112,uint32)" --block "$block" --rpc-url "$rpc_url"
+cast call "$pair" "totalSupply()(uint256)" --block "$block" --rpc-url "$rpc_url"
+cast call "$token_a" "decimals()(uint8)" --block "$block" --rpc-url "$rpc_url"
+cast call "$token_b" "decimals()(uint8)" --block "$block" --rpc-url "$rpc_url"
+```
 
-# Underlying held by a FewToken contract: the most Ring Swap can pay out in that token right now
-cast call "$token_address" "balanceOf(address)(uint256)" "$fw_token" --rpc-url "$rpc_url"
+Use raw integers for the LP supply and reserve amounts. Check that both ordered pair tokens are the canonical wrappers before mapping a reserve to its underlying token's decimals. Zero reserves and supply require checking both wrapper balances at the pair before treating it as empty. Keep unknown or inconsistent state pending.
+
+```bash
+# Swap estimate and the underlying available to redeem at the output wrapper
+cast call "$ROUTER" "getAmountsOut(uint256,address[])(uint256[])" "$amount_in_wei" "[$fw_a,$fw_b]" --block "$block" --rpc-url "$rpc_url"
+cast call "$token_b" "balanceOf(address)(uint256)" "$fw_b" --block "$block" --rpc-url "$rpc_url"
 ```
 
 Swaps and withdrawals pay out by unwrapping FewTokens, and unwrapping transfers the underlying held by the FewToken contract. That balance is shared by every Ring Swap pair and holder of the FewToken. Router quotes read pair reserves only, so compare every quoted output with this balance; an output above it reverts with `TransferHelper::safeTransfer: transfer failed`.
@@ -105,10 +122,11 @@ Swaps and withdrawals pay out by unwrapping FewTokens, and unwrapping transfers 
 Without Foundry, use JSON-RPC `eth_call`. Example for `getWrappedToken(address)` (selector `0xa7dc2d78`):
 
 ```bash
+# Set block_hex to the mined block number in JSON-RPC hex (for example 0x10 for block 16).
 addr_word=$(printf '%064s' "${token_address#0x}" | tr ' ' '0')
 curl -s -X POST "$rpc_url" -H "Content-Type: application/json" \
-  -d "$(jq -n --arg to "$FEW_FACTORY" --arg data "0xa7dc2d78${addr_word}" \
-    '{"jsonrpc":"2.0","method":"eth_call","params":[{"to":$to,"data":$data},"latest"],"id":1}')" \
+  -d "$(jq -n --arg to "$FEW_FACTORY" --arg data "0xa7dc2d78${addr_word}" --arg block "$block_hex" \
+    '{"jsonrpc":"2.0","method":"eth_call","params":[{"to":$to,"data":$data},$block],"id":1}')" \
   | jq -r '.result | "0x" + .[-40:]'
 ```
 

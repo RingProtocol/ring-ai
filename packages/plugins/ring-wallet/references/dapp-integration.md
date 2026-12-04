@@ -194,7 +194,29 @@ The fixed Ring SDK announces synchronously in response to this event. In a walle
 
 ### 2.5 Check the connector
 
-After the SDK loads, compare the EIP-1193 provider selected by the connector with the provider in the EIP-6963 announcement. A connector initialized too early, or one that remembers a previous extension, can still select the wrong wallet. Run the probe in the registered iframe and then in a standalone tab. Check the announcement, the default provider and the connector selection separately before requesting accounts.
+After the SDK loads, compare the EIP-1193 provider selected by the connector with the provider in the EIP-6963 announcement. A connector initialized too early, or one that remembers a previous extension, can still select the wrong wallet. Run the probe in the registered iframe and then in a standalone tab. Check the announcement, the default provider and the connector selection separately before requesting accounts. The probe above records the browser default. To check the connector, pass the EIP-1193 provider already returned by the active connector to this read-only probe in the DApp frame:
+
+```javascript
+function inspectConnectorProvider(selectedProvider) {
+  const announcements = [];
+  const collect = ({ detail: { info, provider } }) => {
+    announcements.push({
+      rdns: info.rdns,
+      browserDefault: provider === window.ethereum,
+      connectorSelected: provider === selectedProvider,
+    });
+  };
+  window.addEventListener('eip6963:announceProvider', collect);
+  try {
+    window.dispatchEvent(new Event('eip6963:requestProvider'));
+  } finally {
+    window.removeEventListener('eip6963:announceProvider', collect);
+  }
+  return announcements;
+}
+```
+
+The identity comparison requires the connector’s underlying provider object. A client wrapper or an unconnected connector cannot establish a match. This synchronous probe covers the pinned Ring SDK's immediate announcement.
 
 ### 2.6 X-Frame-Options (allow iframe embedding)
 
