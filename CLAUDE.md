@@ -3,7 +3,7 @@
 ## Ring Protocol plugins
 
 Install the Ring marketplace with `/plugin marketplace add RingProtocol/ring-ai`.
-Install `ring-driver@ring-ai` for Ring Swap and liquidity links, `ring-trading@ring-ai` for Ring Swap integrations and FewToken wrapping, or `ring-wallet@ring-ai` for wallet DApps.
+Install `ring-driver@ring-ai` for Ring Swap and liquidity links or `ring-trading@ring-ai` for Ring Swap integrations and FewToken wrapping.
 When both ecosystems are installed, use the plugin-qualified Ring command, for example `/ring-driver:swap-planner`.
 
 ## Overview
@@ -186,7 +186,7 @@ To force a re-run (skip cache): `nx run eval-suite-swap-planner:eval --skip-nx-c
 
 ### CI Integration
 
-Evals run automatically on PRs that modify:
+In Ring, the `Evals` workflow runs only when started manually with `workflow_dispatch`; pull requests run the deterministic checks only. Upstream runs evals automatically on PRs that modify:
 
 - `packages/plugins/**`
 - `evals/**`

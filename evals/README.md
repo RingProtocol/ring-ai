@@ -276,7 +276,7 @@ For smart contract code, this should always have a threshold of 1.0 (non-negotia
 
 ## CI Integration
 
-Evals run automatically on PRs that modify:
+In Ring, the `Evals` workflow runs only when started manually with `workflow_dispatch`; pull requests run the deterministic checks only. Upstream runs evals automatically on PRs that modify:
 
 - `packages/plugins/**`
 - `evals/**`

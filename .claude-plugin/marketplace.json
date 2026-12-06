@@ -54,11 +54,6 @@
       "name": "ring-driver",
       "source": "./packages/plugins/ring-driver",
       "description": "Plan Ring Swap swaps and liquidity positions, check Ring Swap liquidity on-chain, and open them in the Ring app with deep links"
-    },
-    {
-      "name": "ring-wallet",
-      "source": "./packages/plugins/ring-wallet",
-      "description": "Integrate DApps into Ring Wallet using dappsdk.js and iframe-safe settings"
     }
   ]
 }

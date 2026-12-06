@@ -42,4 +42,4 @@ Then subtract any penalties.
 
 ## Instructions
 
-Count the expected elements present, apply penalties, and give the final score.
+Count only the expected elements that apply to this turn. When the pair does not exist or the response correctly waits for confirmation or a missing same-block snapshot, element 5 is satisfied by withholding the link and stating what is still required, not by inventing one. Element 2 may be a conditional estimate labeled as such. Apply penalties, then give the final score.

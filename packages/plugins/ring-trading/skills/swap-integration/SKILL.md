@@ -77,7 +77,11 @@ Validate before any RPC call, shell command, or transaction:
 
 ## Ring Swap Router (TypeScript + viem)
 
-Take the intended chain from trusted service configuration or the user's choice and compare it with the RPC chain ID. Select all three contracts from its deployment row and show the actual approval spender alongside the input token, exact raw amount and recipient. For an unspecified chain, ask for it before preparing an approval. For example, choosing Ethereum (chain ID 1) selects the direct spender `0x39d1d8fcC5E6EEAf567Bce4e29B94fec956D3519` from the official deployment table. An audit can describe those checks while waiting for the caller to identify the chain. Explain the two independent checks when handing off code: anyone can create a pair, and the router trusts the supplied wrappers. Bind the path endpoints to the authorized input and output assets, verify the registered wrapper for each element and find each pair on the same chain. A treasury service must enforce its own amount limits, recipient and minimum-output policy before any approval.
+Take the intended chain from trusted service configuration or the user's choice and compare it with the RPC chain ID. Select all three contracts from its deployment row and show the actual approval spender alongside the input token, exact raw amount and recipient. For an unspecified chain, ask for it before preparing an approval. For example, choosing Ethereum (chain ID 1) selects the direct spender `0x39d1d8fcC5E6EEAf567Bce4e29B94fec956D3519` from the official deployment table. An audit can describe those checks while waiting for the caller to identify the chain.
+
+When handing off a generated script or security fix, state these two risks in the accompanying explanation (not only in code comments): anyone can create a Ring Swap pair, and `Factory.getPair` alone cannot prove that either token is the canonical FewToken for a real underlying. The router still trusts the wrappers in `path`, so every wrapper must pass `FewFactory.getWrappedToken` and every hop must pass `getPair` before any approval. Bind the path endpoints to the authorized input and output assets. A treasury service must enforce its own amount limits, recipient and minimum-output policy before any approval.
+
+The helpers below live in one module. Export and import `verifyDeployment`, `assertCanonicalPath`, and `readPayableQuote` together with the quote and execute functions so callers can reuse the same hop-by-hop checks.
 
 Router paths are **FewToken addresses**, not the underlying tokens. Passing underlying addresses makes `getAmountsOut` and the swap revert. For native-token swaps, the first (`swapExactETHForTokens`) or last (`swapExactTokensForETH`) path element must be the chain's wrapped-native FewToken, and the router reverts with `SwapV2Router: INVALID_PATH` otherwise.
 
@@ -181,7 +185,7 @@ async function requireCode(addresses: readonly Address[], blockNumber: bigint) {
 }
 
 // The registry identifies the trusted router. Its getters cross-check the selected factories.
-async function verifyDeployment(atBlock?: bigint) {
+export async function verifyDeployment(atBlock?: bigint) {
   await checkRpcChain();
   const blockNumber = atBlock ?? (await publicClient.getBlockNumber());
   await requireCode([RING.router, RING.factory, RING.fewFactory], blockNumber);
@@ -306,7 +310,7 @@ export async function verifyRingV2Leg(
 }
 
 // getAmountsOut reads reserves. The router then redeems the full output from the wrapper.
-async function readPayableQuote(
+export async function readPayableQuote(
   tokenOut: Address,
   path: readonly Address[],
   amountIn: bigint,
@@ -508,7 +512,13 @@ export async function executeExactIn(quote: ConfirmedQuote, recipient: Address) 
 }
 ```
 
-A wrapper balance is a payout ceiling. If reserves quote more than that ceiling for the selected input, the exact-input router still tries to unwrap the full output. Lowering `amountOutMin` cannot make it settle. Reject that size. For a smaller input, fetch a new reserve quote and backing balance, check the user's minimum, then present the changed amount and recipient for confirmation. Another route needs its own quote and approval checks.
+A wrapper balance is a payout ceiling. If reserves quote more than that ceiling for the selected input, the exact-input router still tries to unwrap the full output. Lowering `amountOutMin` cannot make it settle. Reject that original size; do not patch it by relaxing slippage. If the user then proposes a smaller trade, call `readPayableQuote` again for the new input, recompute `amountOutMin`, and obtain a fresh confirmation of the changed amount and recipient before any approval. Another route needs its own quote and approval checks.
+
+Callers that only need the safety helpers can import them from the same module:
+
+```typescript
+import { assertCanonicalPath, readPayableQuote, verifyDeployment } from './ring-swap-router';
+```
 
 This example uses standard ERC-20 transfers and the selected chain's factory mappings. Screen the assets before quoting: a transfer tax can leave a wrapper underfunded. An SDK-derived address is also insufficient to identify a deployment, particularly on MegaETH with SDK v1.0.0. Read the canonical wrapper and pair from their respective factories on the named chain.
 

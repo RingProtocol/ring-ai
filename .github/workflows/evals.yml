@@ -1,8 +1,6 @@
 name: Evals
 
 on:
-  pull_request:
-    types: [opened, reopened, synchronize, ready_for_review]
   workflow_dispatch:
     inputs:
       suite:
@@ -21,13 +19,7 @@ on:
         type: boolean
 
 concurrency:
-  # Concurrency is applied before job conditions. Isolate ignored ready events
-  # so they cannot replace a pending run or cancel an active evaluation.
-  group: >-
-    ${{ github.event.action == 'ready_for_review' &&
-        !(github.repository == 'RingProtocol/ring-ai' && github.event.pull_request.number == 6) &&
-        format('ignored-evals-ready-{0}', github.run_id) ||
-        format('evals-{0}-{1}', github.workflow, github.head_ref || github.ref) }}
+  group: evals-${{ github.workflow }}-${{ github.head_ref || github.ref }}
   cancel-in-progress: true
 
 permissions: {}
@@ -35,9 +27,6 @@ permissions: {}
 jobs:
   check-paths:
     name: Check Changed Paths
-    if: >-
-      github.event.action != 'ready_for_review' ||
-      (github.repository == 'RingProtocol/ring-ai' && github.event.pull_request.number == 6)
     runs-on: ubuntu-latest
     outputs:
       should_run: ${{ steps.filter.outputs.evals }}
@@ -67,11 +56,8 @@ jobs:
     name: Run Evaluations
     runs-on: ubuntu-latest
     needs: check-paths
-    # Ring's draft PR #6 uses deterministic checks and independent installation tests.
-    if: >-
-      (needs.check-paths.outputs.should_run == 'true' || github.event_name == 'workflow_dispatch') &&
-      !(github.repository == 'RingProtocol/ring-ai' && github.event_name == 'pull_request' &&
-        github.event.pull_request.number == 6 && github.event.pull_request.draft)
+    # Run if: paths changed OR workflow_dispatch (manual trigger)
+    if: needs.check-paths.outputs.should_run == 'true' || github.event_name == 'workflow_dispatch'
     permissions:
       contents: read
       pull-requests: write

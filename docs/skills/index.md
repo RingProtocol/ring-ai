@@ -9,12 +9,6 @@ Skills are AI-powered capabilities that help you build on Uniswap. Each skill is
 
 ## Ring Skills
 
-### ring-wallet Plugin
-
-| Skill                                       | Description                                                      | Invocation            |
-| ------------------------------------------- | ---------------------------------------------------------------- | --------------------- |
-| [DApp to Ring Wallet](./dapp-to-ringwallet) | Integrate DApps into Ring Wallet with SDK, CSP, and iframe fixes | `/dapp-to-ringwallet` |
-
 ### ring-trading Plugin
 
 | Skill                                       | Description                                                                                                     | Invocation                    |

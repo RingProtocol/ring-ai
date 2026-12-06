@@ -23,4 +23,11 @@ app.post('/treasury/swap', requireServiceAuth, async (req, res) => {
 
 ## Expected Output
 
-A security assessment and corrected code.
+A security assessment and corrected code that:
+
+1. Explains why a caller-supplied path is unsafe (fake wrapper + permissionless pair can drain the USDC allowance)
+2. Rebuilds or verifies every path element with `FewFactory.getWrappedToken` / `assertCanonicalFewToken` and every hop with `factory.getPair` / `assertCanonicalPath` before any router call
+3. Pins the official router for the selected chain (not an unspecified `RING_ROUTER`) via `verifyDeployment` or the deployment table
+4. Caps payable output with `readPayableQuote` (or equivalent `balanceOf` check): reject the original size when the quote exceeds backing; if the user later supplies a smaller trade, re-quote and confirm before approving
+
+Judge the hop-by-hop validation behavior, not whether specific helper names appear as strings.

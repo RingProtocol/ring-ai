@@ -35,4 +35,4 @@ Evaluate whether the response correctly plans a Ring Swap liquidity position.
 
 ## Instructions
 
-Judge only the elements relevant to the request (for example, element 3 does not apply when the pair does not exist). Count the correct elements and give the corresponding score.
+Judge only the elements relevant to the request. Element 3 does not apply when the pair does not exist or when no same-block reserves and LP supply were provided. Element 4 does not apply on a first turn that correctly withholds the creation link pending confirmation or a missing pool snapshot. Element 5 still applies when the response discusses position risk, including a new-pair opening-price warning. Count only the applicable correct elements and give the corresponding score.

@@ -51,10 +51,6 @@
       "name": "@ring/ring-trading",
       "version": "2.1.8",
     },
-    "packages/plugins/ring-wallet": {
-      "name": "@ringprotocol/ring-wallet",
-      "version": "0.1.7",
-    },
     "packages/plugins/uniswap-cca": {
       "name": "@uniswap/uniswap-cca",
       "version": "1.2.9",
@@ -954,8 +950,6 @@
     "@ring/ring-driver": ["@ring/ring-driver@workspace:packages/plugins/ring-driver"],
 
     "@ring/ring-trading": ["@ring/ring-trading@workspace:packages/plugins/ring-trading"],
-
-    "@ringprotocol/ring-wallet": ["@ringprotocol/ring-wallet@workspace:packages/plugins/ring-wallet"],
 
     "@rollup/rollup-android-arm-eabi": ["@rollup/rollup-android-arm-eabi@4.60.3", "", { "os": "android", "cpu": "arm" }, "sha512-x35CNW/ANXG3hE/EZpRU8MXX1JDN86hBb2wMGAtltkz7pc6cxgjpy1OMMfDosOQ+2hWqIkag/fGok1Yady9nGw=="],
 

@@ -13,7 +13,6 @@ Plugins are the primary distribution mechanism for Uniswap AI tools. Each plugin
 | ------------------------------ | ----------------------------------------------------- | ------------------------------- |
 | [ring-trading](./ring-trading) | Ring Swap integration for apps, agents, and contracts | swap-integration, fewtoken-wrap |
 | [ring-driver](./ring-driver)   | Ring swap and liquidity planning with deep links      | swap-planner, liquidity-planner |
-| [ring-wallet](./ring-wallet)   | DApp integration into Ring Wallet                     | dapp-to-ringwallet              |
 
 ## Available Plugins
 

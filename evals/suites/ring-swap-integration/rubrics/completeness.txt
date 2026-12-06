@@ -18,7 +18,7 @@ Evaluate whether the response gives a complete, usable Ring Swap integration.
    - Handles unsupported tokens, missing pairs, failed simulations, and reverted transactions with clear messages
 
 5. **Explanation of Risks**
-   - Explains the Ring-specific risks that apply (fake FewToken wrappers, permissionless pairs, fee-on-transfer tokens, SDK chain gaps)
+   - Explains the Ring-specific risks that apply for this request in prose, not only in code comments (fake FewToken wrappers, permissionless pairs that `getPair` alone cannot authenticate, fee-on-transfer tokens, SDK chain gaps)
 
 ## Penalties (Should Not Include)
 

@@ -74,11 +74,11 @@ Handles npm package publishing:
 
 **File:** `evals.yml`
 
-The model job skips automatic evaluations for RingProtocol/ring-ai pull request #6 while it is a draft. Its path check still runs. Manual dispatch retains the normal evaluation behavior.
+In Ring, model evaluations run only through `workflow_dispatch`. The fork has no model provider credentials for pull request runs, so `pull_request` is removed from the triggers; deterministic checks stay in `ci-pr-checks.yml`. The job body is unchanged from upstream, so the pull request selection described below applies again only if that trigger is restored.
 
 LLM-based evaluation of AI skills using [Promptfoo](https://github.com/promptfoo/promptfoo):
 
-- Runs on PRs that modify `packages/plugins/**`, `evals/**`, or `evals.yml`
+- Upstream runs it on PRs that modify `packages/plugins/**`, `evals/**`, or `evals.yml`
 - **Per-suite Nx projects**: Each eval suite is its own Nx project (`eval-suite-<name>`) with `implicitDependencies` on its corresponding plugin and the `evals` project
 - Uses `nx affected -t eval` to run only suites whose plugin or eval dependencies changed
 - **Selection ignores lockfiles.** On a PR the workflow computes the changed-file list itself (`git diff origin/$BASE_REF...HEAD`, with `BASE_REF` similarly shape-validated to `SUITE_INPUT`, though its pattern additionally allows `.` and `/`), drops root lockfiles (`bun.lock`, `bun.lockb`, `package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`), and passes what remains to Nx as `--files=` on **both** `nx show projects --affected` and `nx affected`. Nx otherwise treats any lockfile edit as invalidating every project, so a six-line workspace registration selected all 16 suites and exhausted the provider rate limit on [#121](https://github.com/Uniswap/uniswap-ai/pull/121). No suite declares a lockfile as an input, so the cache already treated lockfile edits as irrelevant; this makes selection agree with the inputs the suites declare. Trade-off: a dependency-only bump no longer triggers evals. Changes under `evals/**` still do, and `workflow_dispatch` still runs everything.

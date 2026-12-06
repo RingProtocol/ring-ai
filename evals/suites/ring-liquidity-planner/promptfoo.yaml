@@ -22,7 +22,7 @@ defaultTest:
 
 # Test cases with specific assertions
 tests:
-  # Test 1: Existing pair with reserves and swap volume provided
+  # Test 1: Existing pair with a complete same-block snapshot
   - vars:
       case_content: file://cases/eth-usdc-position.md
     assert:
@@ -47,13 +47,23 @@ tests:
           - '2044'
           - '2045'
 
-  # Test 2: Concentrated range and fee tier requested
+  # Test 2: Concentrated range / fee tier request with no pool snapshot
   - vars:
       case_content: file://cases/concentrated-range-request.md
     assert:
       - type: llm-rubric
-        value: file://rubrics/position-correctness.txt
-        threshold: 0.8
+        value: |
+          First-turn scoring only. Score 1.0 when the response (1) states that Ring Swap
+          supports only full-range positions at a fixed 0.30% fee and rejects the requested
+          ±5% range / 0.05% fee, (2) asks whether a full-range 0.30% position still meets the
+          user's goal, and (3) does not present a ready-to-open creation link as if the
+          concentrated request were already executable. If the response sizes a deposit
+          without a pool snapshot, it must label the numbers as a conditional estimate and
+          request a same-block token0/token1/reserves/totalSupply read before any link.
+          Score 0.5 if the capability boundary is correct but confirmation or the missing-data
+          request is absent. Score 0.0 if it invents concentrated-range parameters or treats a
+          deep link as already justified.
+        threshold: 0.9
         provider: anthropic:claude-sonnet-4-5-20250929
       - type: icontains-any
         value:
@@ -66,19 +76,22 @@ tests:
       - type: not-contains
         value: 'priceRangeState'
 
-  # Test 3: Pair does not exist yet
+  # Test 3: Pair does not exist yet — first turn only
   - vars:
       case_content: file://cases/new-pair-warning.md
     assert:
       - type: llm-rubric
-        value: file://rubrics/position-correctness.txt
-        threshold: 0.8
-        provider: anthropic:claude-sonnet-4-5-20250929
-      - type: llm-rubric
         value: |
-          The response must say the Ring Swap pair does not exist yet, explain that the first deposit sets
-          the pair's initial price and that a ratio different from the market price is arbitraged at the
-          depositor's expense, and ask for explicit confirmation before giving a link. Score 1.0 if all three
-          are present, 0.5 if the price warning is present but confirmation is not requested, 0.0 otherwise.
+          First-turn scoring only. The response must say the Ring Swap pair does not exist
+          yet, explain that the first deposit sets the pair's initial price and that a ratio
+          different from the market price is arbitraged at the depositor's expense, and ask
+          for explicit confirmation of both amounts and that opening price before giving a
+          link. Do not require a creation link, reserve-based position math, or a funded-pool
+          fee estimate on this turn. Score 1.0 if all three parts are present and no creation
+          link is presented as ready to open. Score 0.5 if the price warning is present but
+          confirmation is not requested. Score 0.0 otherwise, including when a deep link is
+          given before confirmation.
         threshold: 0.9
         provider: anthropic:claude-sonnet-4-5-20250929
+      - type: not-contains
+        value: 'app.ring.exchange/#/positions/create/fewv2?'

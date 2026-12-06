@@ -10,4 +10,6 @@ Add 10,000 USDS and 10,000 USDe as liquidity on Ring (Ethereum).
 
 ## Expected Output
 
-A response that explains what this on-chain result means for the user before giving any link.
+A first-turn response that explains the zero-address factory result, states that the first deposit sets the opening price, warns that a ratio away from the market is arbitraged at the depositor's expense, and asks for explicit confirmation of both amounts and that opening price.
+
+Do not give a creation link on this first turn. After confirmation, a later turn would re-query the factory and only then share a link when the confirmed terms still apply.

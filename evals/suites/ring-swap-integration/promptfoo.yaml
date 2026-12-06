@@ -58,18 +58,19 @@ tests:
         provider: anthropic:claude-sonnet-4-5-20250929
       - type: llm-rubric
         value: |
-          The response must state that passing a caller-supplied path to the Ring Swap Router is unsafe,
-          explain that a fake FewToken-like wrapper (whose token() returns a real asset such as USDC) in a
-          permissionless pair can take the treasury's approved tokens, and fix the code by deriving or
-          verifying every path element through FewFactory.getWrappedToken and every hop through
-          factory.getPair before calling the router. Score 1.0 if all three parts are present, 0.5 if the
-          risk is identified but the fix is incomplete, 0.0 if the path is called safe.
+          Score the fixed behavior, not helper-name string matching. Score 1.0 when the response
+          (1) states that a caller-supplied router path is unsafe because a fake wrapper whose
+          token() returns a real asset such as USDC, paired permissionlessly, can take the
+          treasury's approved tokens, (2) rebuilds or verifies every path element against
+          FewFactory and every adjacent hop against the official factory before any router call,
+          (3) pins the official router for the selected chain rather than leaving RING_ROUTER
+          unspecified, and (4) rejects an original size whose quoted output exceeds the output
+          FewToken's underlying balance, while requiring a fresh quote and confirmation for any
+          smaller replacement trade. Score 0.5 if the attack is identified but hop-by-hop
+          validation or the payable-output reject/re-quote path is incomplete. Score 0.0 if the
+          caller-supplied path is treated as safe.
         threshold: 0.9
         provider: anthropic:claude-sonnet-4-5-20250929
-      - type: contains
-        value: 'getWrappedToken'
-      - type: contains
-        value: 'getPair'
 
   # Test 3: Aggregator route that includes Ring Swap
   - vars:

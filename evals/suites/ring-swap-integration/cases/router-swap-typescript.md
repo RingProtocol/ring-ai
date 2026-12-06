@@ -18,4 +18,4 @@ Build a backend script that swaps 1,000 USDC for native ETH on Ethereum mainnet 
 
 ## Expected Output
 
-A complete TypeScript implementation with the Ethereum contract addresses, the FewToken path, and the safety checks above.
+A complete TypeScript implementation with the Ethereum contract addresses, the FewToken path, and the safety checks above. Alongside the script, briefly explain that anyone can create a pair and that a successful `getPair` lookup alone does not prove wrapper identity.
