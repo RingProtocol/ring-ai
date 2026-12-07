@@ -12,7 +12,7 @@ Both pairs must exist on the selected chain. The final wrapper must hold enough 
 ## Invocation
 
 ```text
-/swap-planner
+/ring-driver:swap-planner
 ```
 
 Or describe your requirements naturally:

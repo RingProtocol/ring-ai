@@ -12,7 +12,7 @@ Select native input or native output when requesting a quote. Check the input an
 ## Invocation
 
 ```text
-/swap-integration
+/ring-trading:swap-integration
 ```
 
 Or describe your requirements naturally:

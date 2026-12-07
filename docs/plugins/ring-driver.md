@@ -15,8 +15,8 @@ A swap can use two pairs through the wrapped native token when the direct pair i
 
 ```bash
 # Skills CLI (any agent)
-npx skills add https://github.com/RingProtocol/ring-ai/tree/main/packages/plugins/ring-driver --skill swap-planner
-npx skills add https://github.com/RingProtocol/ring-ai/tree/main/packages/plugins/ring-driver --skill liquidity-planner
+npx skills add https://github.com/RingProtocol/ring-ai/tree/main/packages/plugins/ring-driver --skill swap-planner --rename ring-swap-planner
+npx skills add https://github.com/RingProtocol/ring-ai/tree/main/packages/plugins/ring-driver --skill liquidity-planner --rename ring-liquidity-planner
 
 # Claude Code
 /plugin install ring-driver
@@ -24,10 +24,10 @@ npx skills add https://github.com/RingProtocol/ring-ai/tree/main/packages/plugin
 
 ## Skills
 
-| Skill                                                 | Description                                                                   | Invocation           |
-| ----------------------------------------------------- | ----------------------------------------------------------------------------- | -------------------- |
-| [Swap Planner](../skills/ring-swap-planner)           | Check Ring Swap liquidity, estimate the output, and generate a swap deep link | `/swap-planner`      |
-| [Liquidity Planner](../skills/ring-liquidity-planner) | Plan a full-range Ring Swap position and generate a position deep link        | `/liquidity-planner` |
+| Skill                                                 | Description                                                                   | Invocation                       |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------- | -------------------------------- |
+| [Swap Planner](../skills/ring-swap-planner)           | Check Ring Swap liquidity, estimate the output, and generate a swap deep link | `/ring-driver:swap-planner`      |
+| [Liquidity Planner](../skills/ring-liquidity-planner) | Plan a full-range Ring Swap position and generate a position deep link        | `/ring-driver:liquidity-planner` |
 
 ## Deep Link URL Structures
 

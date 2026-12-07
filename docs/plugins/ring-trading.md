@@ -15,7 +15,7 @@ For native input, send the input amount with the swap. For native output, check 
 
 ```bash
 # Skills CLI (any agent)
-npx skills add https://github.com/RingProtocol/ring-ai/tree/main/packages/plugins/ring-trading --skill swap-integration
+npx skills add https://github.com/RingProtocol/ring-ai/tree/main/packages/plugins/ring-trading --skill swap-integration --rename ring-swap-integration
 
 # Claude Code
 /plugin install ring-trading
@@ -23,10 +23,10 @@ npx skills add https://github.com/RingProtocol/ring-ai/tree/main/packages/plugin
 
 ## Skills
 
-| Skill                                               | Description                                                                                     | Invocation                    |
-| --------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ----------------------------- |
-| [Swap Integration](../skills/ring-swap-integration) | Ring Swap Router, Ring v2 SDK, aggregator, and Solidity integration with FewToken safety checks | `/swap-integration`           |
-| [FewToken Wrap](../skills/fewtoken-wrap)            | Wrap an ERC-20 or redeem a FewToken                                                             | `/ring-trading:fewtoken-wrap` |
+| Skill                                               | Description                                                                                     | Invocation                       |
+| --------------------------------------------------- | ----------------------------------------------------------------------------------------------- | -------------------------------- |
+| [Swap Integration](../skills/ring-swap-integration) | Ring Swap Router, Ring v2 SDK, aggregator, and Solidity integration with FewToken safety checks | `/ring-trading:swap-integration` |
+| [FewToken Wrap](../skills/fewtoken-wrap)            | Wrap an ERC-20 or redeem a FewToken                                                             | `/ring-trading:fewtoken-wrap`    |
 
 ## Agents
 

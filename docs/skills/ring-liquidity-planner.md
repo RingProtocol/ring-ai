@@ -10,7 +10,7 @@ Plan a Ring Swap liquidity position and generate a deep link that opens position
 ## Invocation
 
 ```text
-/liquidity-planner
+/ring-driver:liquidity-planner
 ```
 
 Or describe your requirements naturally:

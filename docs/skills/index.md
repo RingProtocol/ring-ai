@@ -11,17 +11,17 @@ Skills are AI-powered capabilities that help you build on Uniswap. Each skill is
 
 ### ring-trading Plugin
 
-| Skill                                       | Description                                                                                                     | Invocation                    |
-| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ----------------------------- |
-| [Swap Integration](./ring-swap-integration) | Integrate Ring Swap via aggregators, the Ring Swap Router, the Ring v2 SDK, or Solidity, with FewFactory checks | `/swap-integration`           |
-| [FewToken Wrap](./fewtoken-wrap)            | Wrap an ERC-20 or redeem a FewToken                                                                             | `/ring-trading:fewtoken-wrap` |
+| Skill                                       | Description                                                                                                     | Invocation                       |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| [Swap Integration](./ring-swap-integration) | Integrate Ring Swap via aggregators, the Ring Swap Router, the Ring v2 SDK, or Solidity, with FewFactory checks | `/ring-trading:swap-integration` |
+| [FewToken Wrap](./fewtoken-wrap)            | Wrap an ERC-20 or redeem a FewToken                                                                             | `/ring-trading:fewtoken-wrap`    |
 
 ### ring-driver Plugin
 
-| Skill                                         | Description                                                                   | Invocation           |
-| --------------------------------------------- | ----------------------------------------------------------------------------- | -------------------- |
-| [Swap Planner](./ring-swap-planner)           | Check Ring Swap liquidity, estimate the output, and generate a swap deep link | `/swap-planner`      |
-| [Liquidity Planner](./ring-liquidity-planner) | Plan a full-range Ring Swap position and generate a position deep link        | `/liquidity-planner` |
+| Skill                                         | Description                                                                   | Invocation                       |
+| --------------------------------------------- | ----------------------------------------------------------------------------- | -------------------------------- |
+| [Swap Planner](./ring-swap-planner)           | Check Ring Swap liquidity, estimate the output, and generate a swap deep link | `/ring-driver:swap-planner`      |
+| [Liquidity Planner](./ring-liquidity-planner) | Plan a full-range Ring Swap position and generate a position deep link        | `/ring-driver:liquidity-planner` |
 
 ## Available Skills
 
