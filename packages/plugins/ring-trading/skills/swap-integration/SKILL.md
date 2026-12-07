@@ -379,12 +379,14 @@ export async function quoteExactIn(
   tokenOut: Address,
   amountIn: bigint,
   slippageBps: bigint,
+  recipient: Address,
   requestedMinOut: bigint = 0n, // Optional absolute floor, in raw output-token units.
   nativeSide: NativeSide = 'none'
 ) {
   if (amountIn <= 0n) throw new Error('amountIn must be positive');
   if (slippageBps < 0n || slippageBps > 500n) throw new Error('slippageBps must be 0-500');
   if (requestedMinOut < 0n) throw new Error('Minimum output cannot be negative');
+  if (getAddress(recipient) === zeroAddress) throw new Error('Invalid recipient');
   const blockNumber = await verifyDeployment();
   const path = [
     await canonicalFewToken(tokenIn, blockNumber),
@@ -407,6 +409,7 @@ export async function quoteExactIn(
     tokenIn,
     tokenOut,
     nativeSide,
+    recipient: getAddress(recipient),
     amountOutMin,
     deadline: BigInt(Math.floor(Date.now() / 1000) + 20 * 60),
   };
@@ -414,13 +417,16 @@ export async function quoteExactIn(
 
 type ConfirmedQuote = Awaited<ReturnType<typeof quoteExactIn>>;
 
-async function checkConfirmedQuote(quote: ConfirmedQuote, minedAt?: bigint) {
+async function checkConfirmedQuote(quote: ConfirmedQuote, minedAt?: bigint, recipient?: Address) {
   // Use the current mined block, including after a receipt. A lagging RPC cannot validate it.
   const block = await publicClient.getBlock({ blockTag: 'latest' });
   if (minedAt !== undefined && block.number < minedAt)
     throw new Error('RPC head is behind the approval receipt');
   if (quote.deadline <= block.timestamp || quote.deadline <= BigInt(Math.floor(Date.now() / 1000)))
     throw new Error('Quote expired');
+  if (getAddress(quote.recipient) === zeroAddress) throw new Error('Invalid recipient');
+  if (recipient !== undefined && getAddress(recipient) !== getAddress(quote.recipient))
+    throw new Error('Recipient differs from the confirmed quote');
   await verifyDeployment(block.number);
   await assertCanonicalPath(quote.path, undefined, block.number, [quote.tokenIn, quote.tokenOut]);
   await checkNativeSide(
@@ -447,7 +453,9 @@ export async function executeExactIn(quote: ConfirmedQuote, recipient: Address) 
   if (quote.chainId !== RING.chain.id || quote.router !== RING.router)
     throw new Error('Quote belongs to a different chain or router');
   if (getAddress(recipient) === zeroAddress) throw new Error('Invalid recipient');
-  await checkConfirmedQuote(quote);
+  if (getAddress(recipient) !== getAddress(quote.recipient))
+    throw new Error('Recipient differs from the confirmed quote');
+  await checkConfirmedQuote(quote, undefined, recipient);
   const account = privateKeyToAccount(process.env.PRIVATE_KEY as `0x${string}`);
   const walletClient = createWalletClient({
     account,
@@ -482,7 +490,7 @@ export async function executeExactIn(quote: ConfirmedQuote, recipient: Address) 
         });
         if (receipt.status !== 'success' || approved !== value) throw new Error('Approval failed');
         // Verify the confirmed terms after each mined approval, before the next simulation.
-        await checkConfirmedQuote(quote, receipt.blockNumber);
+        await checkConfirmedQuote(quote, receipt.blockNumber, recipient);
       }
     }
   }
@@ -522,9 +530,9 @@ import { assertCanonicalPath, readPayableQuote, verifyDeployment } from './ring-
 
 This example uses standard ERC-20 transfers and the selected chain's factory mappings. Screen the assets before quoting: a transfer tax can leave a wrapper underfunded. An SDK-derived address is also insufficient to identify a deployment, particularly on MegaETH with SDK v1.0.0. Read the canonical wrapper and pair from their respective factories on the named chain.
 
-For an older saved quote without its output asset, ask the user to select both assets and request a new quote. Show the new input, expected and minimum received, recipient, router and deadline for confirmation before any approval. The existing four-argument `quoteExactIn` call still works.
+For an older saved quote without its output asset, ask the user to select both assets and request a new quote. Show the new input, expected and minimum received, recipient, router and deadline for confirmation before any approval. A saved quote that predates the recipient binding must be replaced; `quoteExactIn` now requires the confirmed recipient.
 
-For example, call `quoteExactIn(RING.wrappedNative, tokenOut, amountIn, 50n, userFloor, 'in')` for native input, or `quoteExactIn(tokenIn, RING.wrappedNative, amountIn, 50n, userFloor, 'out')` for native output. Display the native denomination, amounts and recipient; after confirmation pass that quote and recipient to `executeExactIn`.
+For example, call `quoteExactIn(RING.wrappedNative, tokenOut, amountIn, 50n, recipient, userFloor, 'in')` for native input, or `quoteExactIn(tokenIn, RING.wrappedNative, amountIn, 50n, recipient, userFloor, 'out')` for native output. Display the native denomination, amounts and recipient; after confirmation pass that quote and recipient to `executeExactIn`.
 
 Native token variants use the same canonical-path, receipt and minimum-output checks. Select the native method for the requested direction. Verify `WETH()` and `fwWETH()` on the chain's direct router. For native output, check the full WETH backing of its FewToken before approving and after each receipt. Simulate the actual native method with the original recipient, minimum, deadline and transaction value.
 
