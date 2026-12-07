@@ -5,7 +5,7 @@ order: 2
 
 # Creating Plugins
 
-This guide walks through creating a new plugin for Ring AI.
+This guide walks through creating a new plugin for Uniswap AI.
 
 ## Prerequisites
 
@@ -45,14 +45,14 @@ Create `package.json`:
 
 ```json
 {
-  "name": "@ring/my-plugin",
+  "name": "@uniswap/my-plugin",
   "version": "0.1.0",
   "private": true,
-  "description": "My Ring AI plugin",
+  "description": "My Uniswap AI plugin",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/RingProtocol/ring-ai.git",
+    "url": "https://github.com/Uniswap/uniswap-ai.git",
     "directory": "packages/plugins/my-plugin"
   }
 }
@@ -79,7 +79,7 @@ name: my-skill
 description: Brief description of the skill
 license: MIT
 metadata:
-  author: ring
+  author: uniswap
 ---
 
 # My Skill

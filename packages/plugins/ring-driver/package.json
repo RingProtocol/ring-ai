@@ -1,0 +1,27 @@
+{
+  "name": "@ring/ring-driver",
+  "version": "1.0.7",
+  "private": true,
+  "description": "Plan Ring Swap swaps and liquidity positions and open them in the Ring app",
+  "author": {
+    "name": "Ring Protocol",
+    "email": "dev@ring.exchange"
+  },
+  "license": "MIT",
+  "keywords": [
+    "claude-code",
+    "plugin",
+    "ring",
+    "ring-swap",
+    "swap",
+    "liquidity",
+    "defi",
+    "deep-links"
+  ],
+  "files": [
+    ".claude-plugin",
+    "skills",
+    "references",
+    "README.md"
+  ]
+}

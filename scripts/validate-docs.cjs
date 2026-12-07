@@ -15,6 +15,7 @@
  * Exits with code 1 if any documentation pages are missing.
  */
 
+const { skillArtifact } = require('./skill-artifact.cjs');
 const fs = require('fs');
 const path = require('path');
 
@@ -74,7 +75,7 @@ function validateDocs() {
       const skills = pluginJson.skills || [];
 
       for (const skillPath of skills) {
-        const skillName = extractSkillName(skillPath);
+        const skillName = skillArtifact(pluginName, extractSkillName(skillPath));
         const skillDocPath = path.join(DOCS_SKILLS_DIR, `${skillName}.md`);
 
         if (fs.existsSync(skillDocPath)) {

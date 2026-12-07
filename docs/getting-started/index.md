@@ -5,37 +5,43 @@ order: 1
 
 # Getting Started
 
-Welcome to Ring AI - a collection of AI tools for building on the Ring protocol.
+Welcome to Uniswap AI - a collection of AI tools for building on the Uniswap protocol.
 
-## What is Ring AI?
+## What is Uniswap AI?
 
-Ring AI provides Claude Code plugins and AI development tools specifically designed for the Ring ecosystem. It helps developers:
+Uniswap AI provides Claude Code plugins and AI development tools specifically designed for the Uniswap ecosystem. It helps developers:
 
-- **Create Ring v4 hooks** with security-first AI-powered assistance
-- **Integrate Ring swaps** via Trading API, Universal Router, or smart contracts
+- **Create Uniswap v4 hooks** with security-first AI-powered assistance
+- **Integrate Uniswap swaps** via Trading API, Universal Router, or smart contracts
 - **Configure and deploy CCA auctions** for token distribution
 - **Build on EVM blockchains** with viem and wagmi integration guides
 - **Plan swaps and liquidity positions** with deep link generation
+- **Start automating trading tools** with DCA, index, and copy-trade
 
 ## Prerequisites
 
 - [Claude Code](https://claude.ai/code) for plugin usage
 - Node.js 22.x for local development
-- Familiarity with the Ring protocol
+- Familiarity with the Uniswap protocol
 
 ## Installation
 
 Install all plugins from the Claude Code Marketplace:
 
 ```bash
-/plugin marketplace add ringprotocol/ring-ai
+/plugin marketplace add uniswap/uniswap-ai
 ```
 
 Or install individual plugins:
 
 ```bash
-/plugin install ring-trading       # Swap integration
-/plugin install ring-driver        # Swap & liquidity planning
+/plugin install uniswap-hooks               # v4 hook development
+/plugin install uniswap-trading             # Swap integration
+/plugin install uniswap-cca                 # CCA auctions
+/plugin install uniswap-driver              # Swap & liquidity planning
+/plugin install uniswap-viem                # EVM integration (viem/wagmi)
+/plugin install uniswap-trading-tools       # Automated trading tools (DCA, index, copy-trade)
+/plugin install uniswap-permissioned-pools  # v4 Permissioned Pools reference
 ```
 
 See [Installation](./installation) for detailed instructions.
@@ -58,5 +64,5 @@ See [Installation](./installation) for detailed instructions.
 
 ## Getting Help
 
-- [GitHub Issues](https://github.com/ringprotocol/ring-ai/issues) - Report bugs or request features
-- [Ring Discord](https://discord.gg/ringprotocol) - Community support
+- [GitHub Issues](https://github.com/uniswap/uniswap-ai/issues) - Report bugs or request features
+- [Uniswap Discord](https://discord.gg/uniswap) - Community support

@@ -38,7 +38,7 @@ tests:
         value: '402'
 
       - type: contains
-        value: 'trade-api.gateway.ring.org'
+        value: 'trade-api.gateway.uniswap.org'
 
       - type: contains
         value: 'EXACT_OUTPUT'
@@ -101,7 +101,10 @@ tests:
         value: 'USDC-e'
 
       - type: not-contains
-        value: 'bridge to Tempo'
+        value: 'need to bridge to Tempo'
+
+      - type: not-contains
+        value: 'bridge your USDC to Tempo'
 
   - vars:
       case_content: file://cases/session-intent.md

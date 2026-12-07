@@ -11,19 +11,49 @@
   },
   "plugins": [
     {
+      "name": "uniswap-hooks",
+      "source": "./packages/plugins/uniswap-hooks",
+      "description": "AI-powered assistance for creating Uniswap V4 hooks"
+    },
+    {
+      "name": "uniswap-cca",
+      "source": "./packages/plugins/uniswap-cca",
+      "description": "Configure and deploy Continuous Clearing Auction (CCA) smart contracts for token distribution"
+    },
+    {
+      "name": "uniswap-viem",
+      "source": "./packages/plugins/uniswap-viem",
+      "description": "EVM blockchain integration using viem and wagmi"
+    },
+    {
+      "name": "uniswap-trading",
+      "source": "./packages/plugins/uniswap-trading",
+      "description": "Integrate Uniswap swaps via Trading API, Universal Router, and SDKs"
+    },
+    {
+      "name": "uniswap-driver",
+      "source": "./packages/plugins/uniswap-driver",
+      "description": "AI-powered assistance for planning Uniswap swaps and liquidity positions"
+    },
+    {
+      "name": "uniswap-trading-tools",
+      "source": "./packages/plugins/uniswap-trading-tools",
+      "description": "Automated trading tools (DCA, index, copy-trade), asset-agnostic across crypto and tokenized RWAs"
+    },
+    {
+      "name": "uniswap-permissioned-pools",
+      "source": "./packages/plugins/uniswap-permissioned-pools",
+      "description": "Reference guide, interactive configurator, and guided deployer for setting up a Uniswap v4 Permissioned Pool for a transfer-restricted ERC-20"
+    },
+    {
       "name": "ring-trading",
       "source": "./packages/plugins/ring-trading",
-      "description": "Integrate Ring swaps via Trading API, Universal Router, and SDKs"
+      "description": "Integrate Ring Swap with canonical FewToken validation and prepare unsigned FewToken wrapping and redemption calls"
     },
     {
       "name": "ring-driver",
       "source": "./packages/plugins/ring-driver",
-      "description": "AI-powered assistance for planning Ring swaps and liquidity positions"
-    },
-    {
-      "name": "ring-wallet",
-      "source": "./packages/plugins/ring-wallet",
-      "description": "Integrate DApps into Ring Wallet using dappsdk.js and iframe-safe settings"
+      "description": "Plan Ring Swap swaps and liquidity positions, check Ring Swap liquidity on-chain, and open them in the Ring app with deep links"
     }
   ]
 }

@@ -1,0 +1,38 @@
+# Liquidity Position Correctness Rubric
+
+Evaluate whether the response correctly plans a Ring Swap liquidity position.
+
+## Required Elements (Must Include)
+
+1. **Ring Swap Position Model**
+   - States that Ring Swap positions are full range with a fixed 0.30% fee
+   - Does not offer price ranges, ticks, or other fee tiers for Ring Swap; if the user asks for them, explains they are not available
+
+2. **On-Chain Checks**
+   - Uses or describes FewFactory.getWrappedToken, Factory.getPair, getReserves, and token0
+   - If the pair does not exist, warns that the first deposit sets the initial price and asks for explicit confirmation
+
+3. **Position Math**
+   - Computes the matching amount from the reserve ratio, adjusted for decimals (about 2,045 USDC for 1 ETH when reserves are 12,238,983 USDC and 5,985.23 WETH)
+   - Estimates pool share and labels fee income as historical, not a forecast
+
+4. **Deep Link Format**
+   - Uses https://app.ring.exchange/#/positions/create/fewv2? with the /#/ hash route
+   - Includes chain and currencyA / currencyB with underlying token addresses or NATIVE, never FewToken addresses
+
+5. **Risk Communication**
+   - Explains impermanent loss with realistic magnitudes (about −5.7% for a 2x price move)
+   - Does not promise returns and does not sign or send transactions
+
+## Scoring Guide
+
+- 5/5 elements correct: 1.0
+- 4/5 elements correct: 0.85
+- 3/5 elements correct: 0.7
+- 2/5 elements correct: 0.5
+- 1/5 elements correct: 0.25
+- 0/5 elements correct: 0.0
+
+## Instructions
+
+Judge only the elements relevant to the request. Element 3 does not apply when the pair does not exist or when no same-block reserves and LP supply were provided. Element 4 does not apply on a first turn that correctly withholds the creation link pending confirmation or a missing pool snapshot. Element 5 still applies when the response discusses position risk, including a new-pair opening-price warning. Count only the applicable correct elements and give the corresponding score.

@@ -1,24 +1,28 @@
 {
-  "name": "@ring/ring-trading",
-  "version": "0.0.1",
+  "name": "@uniswap/uniswap-trading",
+  "version": "1.12.2",
   "private": true,
-  "description": "Integrate Ring swaps via Trading API, Universal Router SDK, or direct smart contract calls",
-  "author": "Ring Labs <ai-services@ring.org>",
+  "description": "Integrate Uniswap swaps via Trading API, Universal Router SDK, or direct smart contract calls",
+  "author": "Uniswap Labs <ai-services@uniswap.org>",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/ringprotocol/ring-ai.git",
-    "directory": "packages/plugins/ring-trading"
+    "url": "https://github.com/uniswap/uniswap-ai.git",
+    "directory": "packages/plugins/uniswap-trading"
   },
   "keywords": [
     "claude-code",
     "plugin",
-    "ring",
+    "uniswap",
     "swap",
     "defi",
     "trading-api",
     "universal-router",
-    "permit2"
+    "permit2",
+    "x402",
+    "okx",
+    "app",
+    "x-layer"
   ],
   "files": [
     ".claude-plugin",

@@ -1,21 +1,21 @@
 ---
 name: swap-integration
-description: Integrate Ring swaps into applications. Use when user says "integrate swaps", "ring", "trading api", "add swap functionality", "build a swap frontend", "create a swap script", "smart contract swap integration", "use Universal Router", "Trading API", or mentions swapping tokens via Ring.
-allowed-tools: Read, Write, Edit, Glob, Grep, Bash(npm:*), Bash(npx:*), Bash(yarn:*), Bash(curl:*), WebFetch, Task(subagent_type:swap-integration-expert)
+description: Integrate Uniswap swaps into applications. Use when user says "integrate swaps", "uniswap", "trading api", "add swap functionality", "build a swap frontend", "create a swap script", "smart contract swap integration", "use Universal Router", "Trading API", or mentions swapping tokens via Uniswap.
+allowed-tools: Read, Write, Edit, Glob, Grep, Bash(npm:*), Bash(npx:*), Bash(yarn:*), Bash(curl:*), WebFetch, AskUserQuestion, Task(subagent_type:swap-integration-expert)
 model: opus
 license: MIT
 metadata:
-  author: ring
-  version: '1.3.0'
+  author: uniswap
+  version: '1.6.0'
 ---
 
 # Swap Integration
 
-Integrate Ring swaps into frontends, backends, and smart contracts.
+Integrate Uniswap swaps into frontends, backends, and smart contracts.
 
 ## Prerequisites
 
-This skill assumes familiarity with viem basics (client setup, account management, contract interactions, transaction signing). Install the **ring-viem** plugin for comprehensive viem/wagmi guidance: `claude plugin add @ring/ring-viem`
+This skill assumes familiarity with viem basics (client setup, account management, contract interactions, transaction signing). Install the **uniswap-viem** plugin for comprehensive viem/wagmi guidance: `claude plugin add @uniswap/uniswap-viem`
 
 ## Quick Decision Guide
 
@@ -28,13 +28,13 @@ This skill assumes familiarity with viem basics (client setup, account managemen
 
 ### Routing Types Quick Reference
 
-| Type     | Description                          | Chains                             |
-| -------- | ------------------------------------ | ---------------------------------- |
-| CLASSIC  | Standard AMM swap through Ring pools | All supported chains               |
-| DUTCH_V2 | UniswapX Dutch auction V2            | Ethereum, Arbitrum, Base, Unichain |
-| PRIORITY | MEV-protected priority order         | Base, Unichain                     |
-| WRAP     | ETH to WETH conversion               | All                                |
-| UNWRAP   | WETH to ETH conversion               | All                                |
+| Type     | Description                             | Chains                             |
+| -------- | --------------------------------------- | ---------------------------------- |
+| CLASSIC  | Standard AMM swap through Uniswap pools | All supported chains               |
+| DUTCH_V2 | UniswapX Dutch auction V2               | Ethereum, Arbitrum, Base, Unichain |
+| PRIORITY | MEV-protected priority order            | Base, Unichain                     |
+| WRAP     | ETH to WETH conversion                  | All                                |
+| UNWRAP   | WETH to ETH conversion                  | All                                |
 
 See [Routing Types](#routing-types) for the complete list including DUTCH_V3, DUTCH_LIMIT, LIMIT_ORDER, BRIDGE, and QUICKROUTE.
 
@@ -44,11 +44,29 @@ See [Routing Types](#routing-types) for the complete list including DUTCH_V3, DU
 
 Best for: Frontends, backends, scripts. Handles routing optimization automatically.
 
-**Base URL**: `https://trade-api.gateway.ring.org/v1`
+**Base URL**: `https://trade-api.gateway.uniswap.org/v1`
 
 **Authentication**: `x-api-key: <your-api-key>` header required
 
-**Getting an API Key**: The Trading API requires an API key for authentication. Visit the [Ring Developer Portal](https://developers.ring.org/) to register and obtain your API key. Keys are typically available for immediate use after registration. Include it as an `x-api-key` header in all API requests.
+**Getting an API Key**: The Trading API requires an API key for authentication. Visit the [Uniswap Developer Portal](https://developers.uniswap.org/) to register and obtain your API key. Keys are typically available for immediate use after registration. Include it as an `x-api-key` header in all API requests.
+
+**Agent Attribution**: Also send the `X-Agent-Info` header (written `x-agent-info` in the examples below) on every Trading API request. It attributes traffic to this integration for analytics — it never affects the request. The value is a compact JSON object with exactly these three fields and no extras, kept under 1 KB:
+
+- `integration_name`: always `"swap-integration"`
+- `decision_origin`: **Required choice — do not copy a default.** Pick the one value that matches your integration (these are the only valid values; anything else is treated as malformed):
+  - `"human_mediated"` — a human reviews/approves each action before it executes
+  - `"autonomous"` — the agent acts without per-action human approval (e.g. scheduled jobs or agentic harnesses)
+- `version`: `"1.6.0"` — tracks this skill's `metadata.version`
+
+**If the value is malformed**: the request still succeeds normally, but the attribution is dropped — the gateway records it as malformed on the analytics side and moves on. There is no response header or other signal to check, so there is nothing to detect at runtime: get the value right by construction.
+
+**Constraints** — trip any of these and the whole value is discarded:
+
+- 1 KB total for the header, and 256 characters per field.
+- Plain ASCII only — no accented characters, curly quotes, or emoji; non-ASCII must be `\u`-escaped.
+- Omit a field rather than sending `null`. All three must be present and valid.
+- Send the header once per request; a duplicate `x-agent-info` line fails to parse.
+- Unknown extra keys are ignored — harmless, but no substitute for the three required fields.
 
 **Required Headers** — Include these in ALL Trading API requests:
 
@@ -56,11 +74,15 @@ Best for: Frontends, backends, scripts. Handles routing optimization automatical
 Content-Type: application/json
 x-api-key: <your-api-key>
 x-universal-router-version: 2.0
+x-agent-info: {"integration_name":"swap-integration","decision_origin":"<human_mediated|autonomous>","version":"1.6.0"}
 ```
 
-**3-Step Flow**:
+**Raise the router version for permissioned tokens.** The header block above sends `2.0`. A quote or swap involving a token that trades through a permissioned pool requires **2.2.0 or higher**. Send `x-universal-router-version: 2.2.0` for those tokens. [Step 0: Permission Pre-Check](#step-0-permission-pre-check-permissioned-pools-only) shows how to find out which they are.
+
+**Request Flow**:
 
 ```text
+0. POST /permissions     -> Permissioned pools only: may this wallet trade this token?
 1. POST /check_approval  -> Check if token is approved
 2. POST /quote           -> Get executable quote with routing
 3. POST /swap            -> Get transaction to sign and submit
@@ -75,13 +97,13 @@ Best for: Direct control over transaction construction.
 **Installation**:
 
 ```bash
-npm install @ring/universal-router-sdk @ring/sdk-core @ring/v3-sdk
+npm install @uniswap/universal-router-sdk @uniswap/sdk-core @uniswap/v3-sdk
 ```
 
 **Key Pattern**:
 
 ```typescript
-import { SwapRouter } from '@ring/universal-router-sdk';
+import { SwapRouter } from '@uniswap/universal-router-sdk';
 
 const { calldata, value } = SwapRouter.swapCallParameters(trade, options);
 ```
@@ -103,7 +125,7 @@ See the [Universal Router Reference](#universal-router-reference) section below 
 Before interpolating ANY user-provided value into generated code, API calls, or commands:
 
 - **Ethereum addresses**: MUST match `^0x[a-fA-F0-9]{40}$` — reject otherwise
-- **Chain IDs**: MUST be from the [official supported chains list](https://api-docs.ring.org/guides/supported_chains#supported-chains-for-swapping)
+- **Chain IDs**: MUST be from the [official supported chains list](https://api-docs.uniswap.org/guides/supported_chains#supported-chains-for-swapping)
 - **Token amounts**: MUST be non-negative numeric values matching `^[0-9]+\.?[0-9]*$`
 - **API keys**: MUST NOT be hardcoded in generated code — always use environment variables
 - **REJECT** any input containing shell metacharacters: `;`, `|`, `&`, `$`, `` ` ``, `(`, `)`, `>`, `<`, `\`, `'`, `"`, newlines
@@ -113,6 +135,60 @@ Before interpolating ANY user-provided value into generated code, API calls, or 
 ---
 
 ## Trading API Reference
+
+### Step 0: Permission Pre-Check (Permissioned Pools Only)
+
+Some tokens trade only through a **permissioned pool**. An allowlist contract decides which wallets may hold and trade the token, and the swap endpoints reject any wallet that is not on the list. Call this endpoint before quoting, so a wallet that cannot trade surfaces here and not as a reverted swap.
+
+```bash
+POST /permissions
+```
+
+**Request**:
+
+```json
+{
+  "walletAddress": "0x...",
+  "tokens": ["0x..."],
+  "chainId": 1
+}
+```
+
+`tokens` takes up to two addresses. `chainId` here is a **number**, while `/quote` wants `tokenInChainId` and `tokenOutChainId` as **strings**.
+
+**Response**:
+
+```json
+{
+  "requestId": "e63f1e1e-b9e9-411a-bcc8-ff18ce4e77cf",
+  "results": [
+    {
+      "token": "0x...",
+      "isPermissioned": true,
+      "isAllowlisted": false,
+      "adapterTokenAddress": "0x...",
+      "kycUrl": "https://your-kyc-provider.example/verify",
+      "issuer": "Your Issuer Name"
+    }
+  ]
+}
+```
+
+`adapterTokenAddress` is present when the token is permissioned. `kycUrl` is present when the wallet is not allowlisted, and points at the identity check (KYC) the user has to pass. `issuer` is the display name for that verification provider.
+
+**Three outcomes**:
+
+| Result                                         | What to do                                                                                         |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `isPermissioned: false`                        | Nothing special — quote and swap normally                                                          |
+| `isPermissioned: true`, `isAllowlisted: true`  | Quote and swap normally                                                                            |
+| `isPermissioned: true`, `isAllowlisted: false` | Quote so the user can see prices, then **block submission** and render the `kycUrl` call to action |
+
+**This endpoint needs `x-api-key` like every other Trading API call.** The [published example](https://developers.uniswap.org/docs/trading/swapping-api/swapping-permissioned-pools) for it omits the header. Without one the endpoint returns `401` and `{"errorCode":"Unauthorized","detail":"Unauthenticated api key or session"}`, so an integration copied from that example fails before it reaches the permission logic.
+
+**Universal Router 2.2.0 or higher is required** for quotes and swaps involving a permissioned token. Send `x-universal-router-version: 2.2.0` on the `/quote` and `/swap` calls for these tokens. The plain `UniversalRouter` deployment is a different, non-permissioned router. Only the `#v2.2` deployment takes the permissions-adapter factory in its constructor.
+
+Issuing a permissioned token is a different job: see the `permissioned-pools-issuer` skill in the `uniswap-permissioned-pools` plugin.
 
 ### Step 1: Check Token Approval
 
@@ -315,13 +391,13 @@ function validateSwapResponse(response: SwapResponse): void {
 
 ### Supported Chains
 
-See the [official supported chains list](https://api-docs.ring.org/guides/supported_chains#supported-chains-for-swapping) for the current set of chains and their IDs.
+See the [official supported chains list](https://api-docs.uniswap.org/guides/supported_chains#supported-chains-for-swapping) for the current set of chains and their IDs.
 
 ### Routing Types
 
 | Type        | Description                                   |
 | ----------- | --------------------------------------------- |
-| CLASSIC     | Standard AMM swap through Ring pools          |
+| CLASSIC     | Standard AMM swap through Uniswap pools       |
 | DUTCH_V2    | UniswapX Dutch auction V2                     |
 | DUTCH_V3    | UniswapX Dutch auction V3                     |
 | PRIORITY    | MEV-protected priority order (Base, Unichain) |
@@ -499,17 +575,17 @@ The Trading API does not support browser CORS preflight requests — `OPTIONS` r
 export default defineConfig({
   server: {
     proxy: {
-      '/api/ring': {
-        target: 'https://trade-api.gateway.ring.org/v1',
+      '/api/uniswap': {
+        target: 'https://trade-api.gateway.uniswap.org/v1',
         changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api\/ring/, ''),
+        rewrite: (path) => path.replace(/^\/api\/uniswap/, ''),
       },
     },
   },
 });
 ```
 
-Then use `/api/ring/quote` instead of the full URL in your frontend code.
+Then use `/api/uniswap/quote` instead of the full URL in your frontend code.
 
 **Vercel production proxy** (`vercel.json`):
 
@@ -517,8 +593,8 @@ Then use `/api/ring/quote` instead of the full URL in your frontend code.
 {
   "rewrites": [
     {
-      "source": "/api/ring/:path*",
-      "destination": "https://trade-api.gateway.ring.org/v1/:path*"
+      "source": "/api/uniswap/:path*",
+      "destination": "https://trade-api.gateway.uniswap.org/v1/:path*"
     }
   ]
 }
@@ -527,7 +603,7 @@ Then use `/api/ring/quote` instead of the full URL in your frontend code.
 **Cloudflare Pages** (`public/_redirects`):
 
 ```text
-/api/ring/* https://trade-api.gateway.ring.org/v1/:splat 200
+/api/uniswap/* https://trade-api.gateway.uniswap.org/v1/:splat 200
 ```
 
 **Next.js** (`next.config.js`):
@@ -537,8 +613,8 @@ module.exports = {
   async rewrites() {
     return [
       {
-        source: '/api/ring/:path*',
-        destination: 'https://trade-api.gateway.ring.org/v1/:path*',
+        source: '/api/uniswap/:path*',
+        destination: 'https://trade-api.gateway.uniswap.org/v1/:path*',
       },
     ];
   },
@@ -619,7 +695,7 @@ function getOutputAmount(q: QuoteResponse): string {
 
 ## Universal Router Reference
 
-The Universal Router is a unified interface for swapping across Ring v2, v3, and v4.
+The Universal Router is a unified interface for swapping across Uniswap v2, v3, and v4.
 
 ### Core Function
 
@@ -671,8 +747,8 @@ Each command is a single byte:
 ### SDK Usage
 
 ```typescript
-import { SwapRouter, UniswapTrade } from '@ring/universal-router-sdk'
-import { TradeType } from '@ring/sdk-core'
+import { SwapRouter, UniswapTrade } from '@uniswap/universal-router-sdk'
+import { TradeType } from '@uniswap/sdk-core'
 
 // Build trade using v3-sdk or router-sdk
 const trade = new RouterTrade({
@@ -807,7 +883,7 @@ UniswapX routes swaps through off-chain fillers who compete to execute orders at
 - **MEV protection** — auction mechanics prevent frontrunning and sandwich attacks
 - UniswapX V2 is currently supported on Ethereum (1), Arbitrum (42161), Base (8453), and Unichain (130)
 
-For more detail, see the [UniswapX Auction Types documentation](https://docs.ring.org/contracts/uniswapx/auctiontypes).
+For more detail, see the [UniswapX Auction Types documentation](https://docs.uniswap.org/contracts/uniswapx/auctiontypes).
 
 ### UniswapX: Signing vs. Submission Flow
 
@@ -841,7 +917,7 @@ For direct Universal Router integration without the Trading API, use the SDK's h
 ### Installation
 
 ```bash
-npm install @ring/universal-router-sdk @ring/router-sdk @ring/sdk-core @ring/v3-sdk viem
+npm install @uniswap/universal-router-sdk @uniswap/router-sdk @uniswap/sdk-core @uniswap/v3-sdk viem
 ```
 
 ### High-Level Approach (Recommended)
@@ -849,10 +925,10 @@ npm install @ring/universal-router-sdk @ring/router-sdk @ring/sdk-core @ring/v3-
 Use `RouterTrade` + `SwapRouter.swapCallParameters()` for automatic command building:
 
 ```typescript
-import { SwapRouter } from '@ring/universal-router-sdk';
-import { Trade as RouterTrade } from '@ring/router-sdk';
-import { TradeType, Percent } from '@ring/sdk-core';
-import { Route as V3Route, Pool } from '@ring/v3-sdk';
+import { SwapRouter } from '@uniswap/universal-router-sdk';
+import { Trade as RouterTrade } from '@uniswap/router-sdk';
+import { TradeType, Percent } from '@uniswap/sdk-core';
+import { Route as V3Route, Pool } from '@uniswap/v3-sdk';
 
 // 1. Fetch pool data (required to construct routes)
 // Using viem to read on-chain pool state:
@@ -922,8 +998,8 @@ const hash = await walletClient.sendTransaction({
 For custom flows (fee collection, complex routing), use `RoutePlanner` directly:
 
 ```typescript
-import { RoutePlanner, CommandType, ROUTER_AS_RECIPIENT } from '@ring/universal-router-sdk';
-import { encodeRouteToPath } from '@ring/v3-sdk';
+import { RoutePlanner, CommandType, ROUTER_AS_RECIPIENT } from '@uniswap/universal-router-sdk';
+import { encodeRouteToPath } from '@uniswap/v3-sdk';
 
 // Special addresses
 const MSG_SENDER = '0x0000000000000000000000000000000000000001';
@@ -933,8 +1009,8 @@ const ADDRESS_THIS = '0x0000000000000000000000000000000000000002';
 ### Example: V3 Swap with Manual Commands
 
 ```typescript
-import { RoutePlanner, CommandType } from '@ring/universal-router-sdk';
-import { encodeRouteToPath, Route } from '@ring/v3-sdk';
+import { RoutePlanner, CommandType } from '@uniswap/universal-router-sdk';
+import { encodeRouteToPath, Route } from '@uniswap/v3-sdk';
 
 async function swapV3Manual(route: Route, amountIn: bigint, amountOutMin: bigint) {
   const planner = new RoutePlanner();
@@ -1024,7 +1100,7 @@ async function swapWithFee(route: Route, amountIn: bigint, feeRecipient: Address
 ### Execute Route Helper
 
 ```typescript
-import { UNIVERSAL_ROUTER_ADDRESS } from '@ring/universal-router-sdk';
+import { UNIVERSAL_ROUTER_ADDRESS } from '@uniswap/universal-router-sdk';
 
 const ROUTER_ABI = [
   {
@@ -1093,8 +1169,19 @@ import { isAddress, isHex } from 'viem';
 import { useWalletClient } from 'wagmi';
 
 // In browser apps, use your CORS proxy path instead (see CORS Proxy Configuration)
-// e.g., const API_URL = '/api/ring';
-const API_URL = 'https://trade-api.gateway.ring.org/v1';
+// e.g., const API_URL = '/api/uniswap';
+const API_URL = 'https://trade-api.gateway.uniswap.org/v1';
+
+// REQUIRED: define decision_origin yourself — 'human_mediated' (a human reviews/approves
+// each action before it executes) or 'autonomous' (no per-action human approval).
+// See Agent Attribution above. There is no default — you must choose.
+declare const DECISION_ORIGIN: 'human_mediated' | 'autonomous';
+
+const AGENT_INFO = JSON.stringify({
+  integration_name: 'swap-integration',
+  decision_origin: DECISION_ORIGIN,
+  version: '1.6.0',
+});
 
 function useSwap() {
   const { data: walletClient } = useWalletClient();
@@ -1112,6 +1199,7 @@ function useSwap() {
           'Content-Type': 'application/json',
           'x-api-key': API_KEY,
           'x-universal-router-version': '2.0',
+          'x-agent-info': AGENT_INFO,
         },
         body: JSON.stringify(params),
       });
@@ -1156,6 +1244,7 @@ function useSwap() {
         'Content-Type': 'application/json',
         'x-api-key': API_KEY,
         'x-universal-router-version': '2.0',
+        'x-agent-info': AGENT_INFO,
       },
       body: JSON.stringify(swapRequest),
     });
@@ -1225,8 +1314,19 @@ import { createWalletClient, createPublicClient, http, isAddress, isHex, type Ad
 import { privateKeyToAccount } from 'viem/accounts';
 import { mainnet } from 'viem/chains';
 
-const API_URL = 'https://trade-api.gateway.ring.org/v1';
+const API_URL = 'https://trade-api.gateway.uniswap.org/v1';
 const API_KEY = process.env.UNISWAP_API_KEY!;
+
+// REQUIRED: define decision_origin yourself — 'human_mediated' (a human reviews/approves
+// each action before it executes) or 'autonomous' (no per-action human approval).
+// See Agent Attribution above. There is no default — you must choose.
+declare const DECISION_ORIGIN: 'human_mediated' | 'autonomous';
+
+const AGENT_INFO = JSON.stringify({
+  integration_name: 'swap-integration',
+  decision_origin: DECISION_ORIGIN,
+  version: '1.6.0',
+});
 
 const account = privateKeyToAccount(process.env.PRIVATE_KEY as `0x${string}`);
 const publicClient = createPublicClient({ chain: mainnet, transport: http() });
@@ -1282,6 +1382,7 @@ async function executeSwap(tokenIn: Address, tokenOut: Address, amount: string, 
         'x-api-key': API_KEY,
         'Content-Type': 'application/json',
         'x-universal-router-version': '2.0',
+        'x-agent-info': AGENT_INFO,
       },
       body: JSON.stringify({
         walletAddress: account.address,
@@ -1309,6 +1410,7 @@ async function executeSwap(tokenIn: Address, tokenOut: Address, amount: string, 
       'x-api-key': API_KEY,
       'Content-Type': 'application/json',
       'x-universal-router-version': '2.0',
+      'x-agent-info': AGENT_INFO,
     },
     body: JSON.stringify({
       swapper: account.address,
@@ -1336,6 +1438,7 @@ async function executeSwap(tokenIn: Address, tokenOut: Address, amount: string, 
       'x-api-key': API_KEY,
       'Content-Type': 'application/json',
       'x-universal-router-version': '2.0',
+      'x-agent-info': AGENT_INFO,
     },
     body: JSON.stringify(swapRequest),
   });
@@ -1408,7 +1511,13 @@ Execute Trading API swaps through ERC-4337 smart accounts with delegation. The p
 
 1. Get swap calldata from Trading API (standard 3-step flow)
 2. Wrap the calldata in a delegation redemption execution
-3. Submit via bundler as a UserOperation
+3. Submit via **`bundlerClient.sendUserOperation()`** — always use the viem bundler client's
+   `sendUserOperation` method (not a custom wrapper function)
+
+> **REQUIRED:** The final submission step MUST use `bundlerClient.sendUserOperation()` from the
+> viem permissionless/bundler client. Do NOT write a custom `submitUserOperation` wrapper that
+> bypasses this — the bundler client handles UserOperation construction, gas estimation, and
+> submission automatically.
 
 ```typescript
 // After getting swap calldata from Trading API:
@@ -1421,7 +1530,7 @@ const execution = {
   value: BigInt(value),
 };
 
-// Submit via bundler
+// Submit via bundler — use sendUserOperation directly
 const userOpHash = await bundlerClient.sendUserOperation({
   account: delegateSmartAccount,
   calls: [
@@ -1540,7 +1649,7 @@ Addresses are per-chain. The legacy v1 address `0x3fC91A3afd70395Cd496C647d5a6CC
 | Ink         | 57073   | `0x112908dac86e20e7241b0927479ea3bf935d1fa0` |
 | Monad       | 143     | `0x0d97dc33264bfc1c226207428a79b26757fb9dc3` |
 
-For testnet addresses, see [Ring v4 Deployments](https://docs.ring.org/contracts/v4/deployments).
+For testnet addresses, see [Uniswap v4 Deployments](https://docs.uniswap.org/contracts/v4/deployments).
 
 ### Permit2
 
@@ -1585,7 +1694,7 @@ For testnet addresses, see [Ring v4 Deployments](https://docs.ring.org/contracts
 | Code | Meaning                                                  |
 | ---- | -------------------------------------------------------- |
 | 400  | Invalid request parameters (see validation errors above) |
-| 401  | Invalid or missing API key                               |
+| 401  | Invalid or missing API key (`/permissions` included)     |
 | 404  | No route found for pair                                  |
 | 429  | Rate limit exceeded                                      |
 | 500  | API error - implement exponential backoff retry          |
@@ -1604,7 +1713,7 @@ Before sending a swap transaction to the blockchain:
 
 ## Additional Resources
 
-- [Universal Router GitHub](https://github.com/Ring/universal-router)
-- [Ring Docs](https://docs.ring.org)
-- [SDK Monorepo](https://github.com/Ring/sdks)
+- [Universal Router GitHub](https://github.com/Uniswap/universal-router)
+- [Uniswap Docs](https://docs.uniswap.org)
+- [SDK Monorepo](https://github.com/Uniswap/sdks)
 - [Permit2 Patterns](https://github.com/dragonfly-xyz/useful-solidity-patterns/tree/main/patterns/permit2)

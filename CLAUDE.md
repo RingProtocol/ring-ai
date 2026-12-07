@@ -1,8 +1,14 @@
-# CLAUDE.md - Ring AI Project Guidelines
+# CLAUDE.md - Uniswap AI Project Guidelines
+
+## Ring Protocol plugins
+
+Install the Ring marketplace with `/plugin marketplace add RingProtocol/ring-ai`.
+Install `ring-driver@ring-ai` for Ring Swap and liquidity links or `ring-trading@ring-ai` for Ring Swap integrations and FewToken wrapping.
+When both ecosystems are installed, use the plugin-qualified Ring command, for example `/ring-driver:swap-planner`.
 
 ## Overview
 
-This is the **ring-ai** monorepo providing Ring-specific AI tools (skills, plugins, agents) for developers and AI agents integrating the Ring ecosystem.
+This is the **uniswap-ai** monorepo providing Uniswap-specific AI tools (skills, plugins, agents) for developers and AI agents integrating the Uniswap ecosystem.
 
 ## Core Requirements
 
@@ -27,24 +33,24 @@ This is the **ring-ai** monorepo providing Ring-specific AI tools (skills, plugi
 
 ### Code Quality Enforcement
 
-After making any code changes, Claude Code MUST:
+Before committing or declaring a change complete, Claude Code MUST:
 
-1. **Format the code**: Run `npx nx format:write --uncommitted` to format all uncommitted files
-2. **Lint the code**: Run `npx nx affected --target=lint --base=HEAD~1` to check for linting errors
-3. **Typecheck the code**: Run `npx nx affected --target=typecheck --base=HEAD~1` to typecheck affected projects
-4. **Lint markdown files**: Run `npm exec markdownlint-cli2 -- --fix "**/*.md"`
-5. **Lint documentation prose**: Run `npm run docs:lint` to check documentation quality with Vale
+1. **Format the code**: Run `bunx nx format:write --uncommitted` to format all uncommitted files
+2. **Lint the code**: Run `bunx nx affected --target=lint --base=HEAD~1` to check for linting errors
+3. **Typecheck the code**: Run `bunx nx affected --target=typecheck --base=HEAD~1` to typecheck affected projects
+4. **Lint markdown files**: Run `bunx markdownlint-cli2 --fix "**/*.md"`
+5. **Lint documentation prose**: Run `bun run docs:lint` to check documentation quality with Vale. This check blocks CI. Vale flags unknown words, repeated words, and the terms listed in `reject.txt`; to accept a term it does not know, add it to `.github/vale/styles/config/vocabularies/Uniswap/accept.txt`
 
 ## Package Scopes
 
-| Type    | Scope   | npm | Marketplace                   |
-| ------- | ------- | --- | ----------------------------- |
-| Plugins | `@ring` | No  | Yes (Claude Code Marketplace) |
+| Type    | Scope      | npm | Marketplace                   |
+| ------- | ---------- | --- | ----------------------------- |
+| Plugins | `@uniswap` | No  | Yes (Claude Code Marketplace) |
 
 ## Repository Structure
 
 ```text
-ring-ai/
+uniswap-ai/
 ├── .github/
 │   ├── workflows/           # CI/CD workflows
 │   ├── actions/             # Reusable composite actions
@@ -60,10 +66,14 @@ ring-ai/
 │   ├── suites/              # Per-skill eval suites
 │   └── templates/           # Templates for new suites
 ├── packages/
-│   └── plugins/             # Claude Code pluginsplugin
-│       ├── ring-driver/     # Swap & liquidity deep link planning
-│       ├── ring-wallet/     # Ring Wallet DApp integration guidance
-│       ├── ring-trading/    # Ring trading integration
+│   └── plugins/             # Claude Code plugins
+│       ├── uniswap-cca/                 # Continuous Clearing Auction (CCA) plugin
+│       ├── uniswap-driver/              # Swap & liquidity deep link planning
+│       ├── uniswap-hooks/               # Uniswap v4 hooks plugin
+│       ├── uniswap-permissioned-pools/  # Uniswap v4 Permissioned Pools issuer + configurator + deployer
+│       ├── uniswap-trading/             # Uniswap swap integration
+│       ├── uniswap-trading-tools/       # Automated trading tools (DCA, index, copy-trade)
+│       └── uniswap-viem/                # EVM blockchain integration (viem/wagmi)
 ├── scripts/                 # Build/validation scripts
 ├── nx.json
 ├── package.json
@@ -92,6 +102,14 @@ All plugins follow semantic versioning (semver):
 
 After making any changes to `packages/plugins/`, bump the plugin version in `.claude-plugin/plugin.json`.
 
+`.claude-plugin/plugin.json` is the authoritative version for a plugin. It is what
+Claude Code reads. Each plugin's `package.json` also carries a `version` field, and
+it must be kept equal to the `plugin.json` value.
+
+Bump `plugin.json` first, then set `package.json` to the same value.
+`scripts/validate-plugin.cjs` fails when the two disagree, and CI runs it on every
+plugin, so a mismatch blocks the PR.
+
 ## Agent-Agnostic Design
 
 All AI tools in this repo should be usable by ANY LLM coding agent, not just Claude Code:
@@ -111,8 +129,7 @@ Evals are to AI tools what tests are to traditional code. This project uses [Pro
 ```text
 evals/
 ├── promptfoo.yaml          # Root config with default providers
-├── rubrics/                # Shared evaluation rubrics (.txt files)
-│   └── security-checklist.txt
+├── rubrics/                # Shared evaluation rubrics (.txt files; currently empty)
 ├── scripts/
 │   └── anthropic-provider.ts  # Custom provider for OAuth support
 ├── suites/                 # Per-skill eval suites
@@ -169,7 +186,7 @@ To force a re-run (skip cache): `nx run eval-suite-swap-planner:eval --skip-nx-c
 
 ### CI Integration
 
-Evals run automatically on PRs that modify:
+In Ring, the `Evals` workflow runs only when started manually with `workflow_dispatch`; pull requests run the deterministic checks only. Upstream runs evals automatically on PRs that modify:
 
 - `packages/plugins/**`
 - `evals/**`
@@ -189,14 +206,30 @@ Each eval suite is a separate Nx project with `implicitDependencies` on its plug
 - **Nunjucks renders all prompt content** — including return values from JS prompt functions and content loaded via `file://` in `vars:`. URL-encoded JSON patterns like `{%22feeAmount%22}` will trigger Nunjucks `{% %}` block tag parsing errors.
 - **Use `{% raw %}...{% endraw %}`** to protect content containing `{%` patterns. For skills with URL-encoded JSON, use a JS prompt function that reads the file via `fs.readFileSync` and wraps it in `{% raw %}` blocks (see `evals/suites/liquidity-planner/prompt-wrapper.js`).
 
-## npm Version Requirement
+## Bun Package Manager
 
-**CRITICAL: This project requires npm >=11.7.0**
+**This project uses [Bun](https://bun.sh) as its package manager.** Local installs,
+CI installs, and Vercel docs builds all run `bun install --frozen-lockfile`.
 
 ```bash
-npm install -g npm@latest
-npm --version  # Should output: 11.7.0 or higher
+# macOS / Linux
+curl -fsSL https://bun.sh/install | bash
+bun --version  # Should be 1.4.4 or later
 ```
+
+### Supply-chain defense
+
+`bunfig.toml` sets `minimumReleaseAge = 259200` (3 days), so newly-published
+package versions are filtered out during install/update. This mitigates the
+rapid-response attack pattern where compromised npm accounts ship malicious
+versions that are typically yanked within hours.
+
+### npm carve-out for publishing
+
+`npm publish` (not `bun publish`) is invoked in `publish-packages.yml` because
+npm's Trusted Publishing OIDC flow is not yet implemented in `bun publish`.
+The `.npmrc` is retained for that publish step. All other workflows and local
+development use bun exclusively.
 
 ## GitHub Actions Best Practices
 
@@ -222,7 +255,7 @@ Never use `${{ }}` expressions directly in bash scripts. Use environment variabl
 
 ### Bullfrog Security Scanning
 
-Every job running on non-macOS runners MUST have `bullfrogsec/bullfrog` as the FIRST step.
+Every job running on non-macOS runners MUST have `bullfrogsec/bullfrog` as the FIRST step, so its egress policy is active before any other step can make network calls.
 
 ## Documentation Management
 
@@ -239,6 +272,10 @@ When modifying plugins or skills, update the corresponding VitePress documentati
 
 Run `node scripts/validate-docs.cjs` to verify all documentation pages exist. This check is enforced in CI.
 
+### Deliverable Length
+
+Match the length of written deliverables (docs pages, skill prose, READMEs, reports) to what the task needs: cover the substance, skip filler sections, redundant summaries, and boilerplate padding.
+
 ### CLAUDE.md File Management
 
 After changes to files in this repository, update the relevant CLAUDE.md file to reflect the changes.
@@ -247,9 +284,19 @@ After changes to files in this repository, update the relevant CLAUDE.md file to
 
 Check all README.md files in directories with changes and update if appropriate.
 
+### File Removal Hygiene
+
+When removing a tracked file, sweep the whole repo for references before committing. A deleted file leaves dangling references that don't surface as build or compile errors:
+
+- **Nx `inputs` / `namedInputs` in `project.json`**: Nx hashes explicit file paths; a deleted path becomes stale config that silently skips or miscaches affected targets.
+- **Eval rubrics and cases in `evals/`**: They keep instructing the grader to reward citing content that no longer ships, causing correct answers to be under-scored.
+- **Docs and skill prose** (`**/*.md`): References to a deleted file mislead readers and break any tooling that validates link targets.
+
+Grep the filename across `**/project.json`, `evals/**`, and `**/*.md` before committing the deletion.
+
 ## Skills
 
-Skills are discoverable via the [skills.sh CLI](https://skills.sh) (`npx skills add ringprotocol/ring-ai`).
+Skills are discoverable via the [skills.sh CLI](https://skills.sh) (`npx skills add Uniswap/uniswap-ai`).
 
 ### Adding New Skills
 

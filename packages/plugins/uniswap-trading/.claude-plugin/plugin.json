@@ -1,14 +1,32 @@
 {
-  "name": "ring-trading",
-  "version": "1.7.0",
-  "description": "Integrate Ring swaps via Trading API, Universal Router SDK, or direct smart contract calls",
+  "name": "uniswap-trading",
+  "version": "1.12.2",
+  "description": "Integrate Uniswap swaps via Trading API, Universal Router SDK, or direct smart contract calls",
   "author": {
-    "name": "Ring Labs",
-    "email": "ai-services@ring.org"
+    "name": "Uniswap Labs",
+    "email": "ai-services@uniswap.org"
   },
-  "homepage": "https://github.com/ringprotocol/ring-ai",
-  "keywords": ["ring", "swap", "defi", "trading-api", "universal-router", "permit2", "ring-viem"],
+  "homepage": "https://github.com/uniswap/uniswap-ai",
+  "keywords": [
+    "uniswap",
+    "swap",
+    "defi",
+    "trading-api",
+    "universal-router",
+    "permit2",
+    "uniswap-viem",
+    "x402",
+    "okx",
+    "app",
+    "x-layer"
+  ],
   "license": "MIT",
-  "skills": ["./skills/swap-integration", "./skills/pay-with-any-token"],
+  "skills": [
+    "./skills/swap-integration",
+    "./skills/pay-with-any-token",
+    "./skills/v4-sdk-integration",
+    "./skills/pay-with-app",
+    "./skills/lp-integration"
+  ],
   "agents": ["./agents/swap-integration-expert.md"]
 }

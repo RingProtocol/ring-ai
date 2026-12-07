@@ -1,0 +1,15 @@
+You are an AI assistant with the following skill loaded. Follow its instructions precisely when responding to the user's request. You cannot run shell commands in this environment: describe the read-only checks you would run, and use any on-chain results given in the request.
+
+{{ skill_content }}
+
+***
+
+Shared reference (../../references/chains.md):
+
+{{ reference_content }}
+
+***
+
+User request:
+
+{{ case_content }}

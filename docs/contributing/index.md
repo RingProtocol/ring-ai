@@ -5,13 +5,14 @@ order: 1
 
 # Contributing Guide
 
-Thank you for your interest in contributing to Ring AI! This guide will help you get started.
+Thank you for your interest in contributing to Uniswap AI! This guide will help you get started.
 
 ## Prerequisites
 
 - Node.js 22.x or later
-- npm 11.7.0 or later
+- [Bun](https://bun.sh) 1.4.4 or later (package manager)
 - Git
+- [Vale](https://vale.sh) 3.14.2, for `bun run docs:lint`. Install [the pinned release](https://github.com/errata-ai/vale/releases/tag/v3.14.2); CI pins this version and Vale's dictionary drifts between minor releases, so `brew install vale` can report findings CI does not
 - Familiarity with TypeScript and Nx
 
 ## Getting Started
@@ -20,31 +21,33 @@ Thank you for your interest in contributing to Ring AI! This guide will help you
 
 ```bash
 # Fork the repository on GitHub, then clone
-git clone https://github.com/YOUR_USERNAME/ring-ai.git
-cd ring-ai
+git clone https://github.com/YOUR_USERNAME/uniswap-ai.git
+cd uniswap-ai
 ```
 
 ### 2. Install Dependencies
 
 ```bash
-# Ensure you have the correct npm version
-npm install -g npm@11.7.0
+# Install Bun (if not already installed)
+curl -fsSL https://bun.sh/install | bash
 
-# Install dependencies
-npm install
+# Install dependencies (uses bun.lock + bunfig.toml's minimumReleaseAge
+# supply-chain defense, which filters out package versions published less
+# than 3 days ago)
+bun install
 ```
 
 ### 3. Verify Setup
 
 ```bash
 # Run tests
-npx nx run-many --target=test
+bunx nx run-many --target=test
 
 # Build all packages
-npx nx run-many --target=build
+bunx nx run-many --target=build
 
 # Start docs dev server
-npm run docs:dev
+bun run docs:dev
 ```
 
 ## Development Workflow
@@ -63,13 +66,13 @@ npm run docs:dev
 
    ```bash
    # Run affected tests
-   npx nx affected --target=test
+   bunx nx affected --target=test
 
    # Run affected linting
-   npx nx affected --target=lint
+   bunx nx affected --target=lint
 
    # Check formatting
-   npx nx format:check
+   bunx nx format:check
    ```
 
 4. **Commit using conventional commits**:
@@ -108,7 +111,7 @@ After making changes:
 1. Update relevant CLAUDE.md files
 2. Update README.md if needed
 3. Add/update documentation in `docs/`
-4. Run `npm exec markdownlint-cli2 -- --fix "**/*.md"`
+4. Run `bunx markdownlint-cli2 --fix "**/*.md"`
 
 ## Creating New Packages
 
@@ -131,7 +134,7 @@ Each plugin needs:
 Skills are defined in `packages/plugins/*/skills/`:
 
 ```bash
-mkdir -p packages/plugins/ring-wallet/skills/my-skill
+mkdir -p packages/plugins/uniswap-hooks/skills/my-skill
 ```
 
 Each skill needs:
@@ -177,8 +180,13 @@ We use [Conventional Commits](https://www.conventionalcommits.org/):
 
 ### Scopes
 
-- `trading` - ring-trading plugin
-- `driver` - ring-driver plugin
+- `hooks` - uniswap-hooks plugin
+- `cca` - uniswap-cca plugin
+- `trading` - uniswap-trading plugin
+- `viem` - uniswap-viem plugin
+- `driver` - uniswap-driver plugin
+- `trading-tools` - uniswap-trading-tools plugin
+- `permissioned-pools` - uniswap-permissioned-pools plugin
 - `evals` - Evaluation framework
 - `docs` - Documentation
 - `ci` - CI/CD workflows
@@ -186,7 +194,7 @@ We use [Conventional Commits](https://www.conventionalcommits.org/):
 ## Getting Help
 
 - Open an issue for bugs or feature requests
-- Join the [Ring Discord](https://discord.gg/ringprotocol) for discussions
+- Join the [Uniswap Discord](https://discord.gg/uniswap) for discussions
 - Check existing issues before creating new ones
 
 ## Related

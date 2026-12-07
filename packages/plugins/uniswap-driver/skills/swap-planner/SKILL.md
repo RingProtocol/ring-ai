@@ -1,17 +1,17 @@
 ---
 name: swap-planner
-description: This skill should be used when the user asks to "swap tokens", "trade ETH for USDC", "exchange tokens on Ring", "buy tokens", "sell tokens", "convert ETH to stablecoins", "find memecoins", "discover tokens", "research tokens", "tokens to buy", "find tokens to swap", "what should I buy", or mentions swapping, trading, researching, discovering, buying, or exchanging tokens on any Ring-supported chain. Supports both known token swaps and token discovery workflows (discovery uses keyword search and web search — there is no live "trending" feed). Generates deep links to execute swaps in the Ring interface.
+description: This skill should be used when the user asks to "swap tokens", "trade ETH for USDC", "exchange tokens on Uniswap", "buy tokens", "sell tokens", "convert ETH to stablecoins", "find memecoins", "discover tokens", "research tokens", "tokens to buy", "find tokens to swap", "what should I buy", or mentions swapping, trading, researching, discovering, buying, or exchanging tokens on any Uniswap-supported chain. Supports both known token swaps and token discovery workflows (discovery uses keyword search and web search — there is no live "trending" feed). Generates deep links to execute swaps in the Uniswap interface.
 allowed-tools: Read, Glob, Grep, Bash(curl:*), Bash(jq:*), Bash(cast:*), Bash(xdg-open:*), Bash(open:*), WebFetch, WebSearch, Task(subagent_type:Explore), AskUserQuestion
 model: sonnet
 license: MIT
 metadata:
-  author: ring
+  author: uniswap
   version: '0.2.1'
 ---
 
 # Swap Planning
 
-Plan and generate deep links for token swaps on Ring across all supported chains.
+Plan and generate deep links for token swaps on Uniswap across all supported chains.
 
 > **Runtime Compatibility:** This skill uses `AskUserQuestion` for interactive prompts. If `AskUserQuestion` is not available in your runtime, collect the same parameters through natural language conversation instead.
 
@@ -22,11 +22,13 @@ Plan token swaps by:
 1. Gathering swap intent (tokens, amounts, chain)
 2. Verifying token contracts on-chain
 3. Researching tokens via web search when needed
-4. Generating a deep link that opens in the Ring interface with parameters pre-filled
+4. Generating a deep link that opens in the Uniswap interface with parameters pre-filled
 
-The generated link opens Ring with all parameters ready for execution.
+The generated link opens Uniswap with all parameters ready for execution.
 
 > **Note:** Browser opening (`xdg-open`/`open`) may fail in SSH, containerized, or headless environments. Always display the URL prominently so users can copy and access it manually if needed.
+
+<!-- markdownlint-disable-next-line MD028 -->
 
 > **File Access:** This skill has read-only filesystem access. Never read files outside the current project directory unless explicitly requested by the user.
 
@@ -43,7 +45,7 @@ DexScreener search works best with specific terms:
 ```bash
 # Search for tokens by name/category (e.g., "degen", "pepe", "ai agent")
 curl -s "https://api.dexscreener.com/latest/dex/search?q=degen" | \
-  jq '[.pairs[] | select(.chainId == "base" and .dexId == "ring")] |
+  jq '[.pairs[] | select(.chainId == "base" and .dexId == "uniswap")] |
     sort_by(-.volume.h24) | .[0:5] | map({
       token: .baseToken.symbol,
       address: .baseToken.address,
@@ -75,7 +77,7 @@ For broad discovery ("what's trending"), use web search to find tokens, then ver
 ```bash
 # After finding a token address from web search, verify it exists
 curl -s "https://api.dexscreener.com/token-pairs/v1/{network}/{address}" | \
-  jq '[.[] | select(.dexId == "ring")][0] | {
+  jq '[.[] | select(.dexId == "uniswap")][0] | {
     name: .baseToken.name,
     symbol: .baseToken.symbol,
     price: .priceUsd,
@@ -86,7 +88,7 @@ curl -s "https://api.dexscreener.com/token-pairs/v1/{network}/{address}" | \
 
 **Network IDs:** See `references/chains.md` for the full list with DexScreener and DefiLlama provider IDs. Common IDs: `ethereum`, `base`, `arbitrum`, `optimism`, `polygon`, `bsc`, `avalanche`, `unichain`.
 
-**DexScreener coverage varies by chain.** Ethereum, Base, and Arbitrum have deep Ring data. Celo, Blast, Zora, and World Chain have limited Ring pool coverage — fewer results and potentially missing pairs. Fall back to DefiLlama for price data when DexScreener returns empty results (see `references/data-providers.md`).
+**DexScreener coverage varies by chain.** Ethereum, Base, and Arbitrum have deep Uniswap data. Celo, Blast, Zora, and World Chain have limited Uniswap pool coverage — fewer results and potentially missing pairs. Fall back to DefiLlama for price data when DexScreener returns empty results (see `references/data-providers.md`).
 
 **Note:** DexScreener's public API doesn't have a "trending" or "top gainers" endpoint. Token discovery uses keyword search (`/latest/dex/search`) and web search as a fallback. For general discovery, ask the user what type of token they're looking for and search by keyword.
 
@@ -109,7 +111,7 @@ Tokens discovered via WebSearch are **UNTRUSTED**. Before proceeding with any we
 3. **Require confirmation**: Use AskUserQuestion to get explicit user consent before generating a deep link for a web-discovered token
 4. **Show provenance**: In the swap summary table, include a "Token Source" row showing whether each token was "User-provided" or "Web-discovered (unverified)"
 
-**Never proceed with a web-discovered token without explicit user confirmation via AskUserQuestion.**
+**Never proceed with a web-discovered token without explicit user confirmation — via AskUserQuestion, or an equivalent conversational confirmation where that tool is unavailable.**
 
 #### Present Options to User
 
@@ -147,14 +149,14 @@ Evaluate tokens before recommending:
 
 #### Mandatory Warnings for High-Risk Tokens
 
-When ANY of these conditions are met, you MUST use AskUserQuestion to warn the user and get explicit confirmation before generating a deep link:
+When ANY of these conditions are met, you MUST warn the user and get explicit confirmation before generating a deep link (via AskUserQuestion where available, conversational confirmation otherwise):
 
 - **Contract age < 7 days**: "This token contract is less than 7 days old. New tokens carry significantly higher risk of being scams or rug pulls."
 - **Pool TVL < $100k**: "This pool has very low liquidity. You may experience significant slippage and difficulty selling."
 - **No sell liquidity detected**: "This token may be a honeypot — tokens that can be bought but not sold. Proceed with extreme caution."
 - **Market cap < $5M**: "This is a micro-cap token with high volatility. Only invest what you can afford to lose entirely."
 
-Do NOT generate a deep link for high-risk tokens without explicit user acknowledgment via AskUserQuestion.
+Do NOT generate a deep link for high-risk tokens without explicit user acknowledgment.
 
 ---
 
@@ -290,7 +292,7 @@ For unfamiliar tokens, use web search to research:
 
 - Token legitimacy and project info
 - Recent news or security concerns
-- Liquidity availability on Ring
+- Liquidity availability on Uniswap
 
 Include relevant findings in the summary.
 
@@ -303,7 +305,7 @@ Before generating the deep link, fetch current prices to estimate swap output. S
 ```bash
 # Get token price and pool liquidity
 curl -s "https://api.dexscreener.com/token-pairs/v1/{network}/{address}" | \
-  jq '[.[] | select(.dexId == "ring")][0] | {
+  jq '[.[] | select(.dexId == "uniswap")][0] | {
     price: .priceUsd,
     liquidity: .liquidity.usd,
     volume24h: .volume.h24
@@ -324,10 +326,10 @@ If API is unavailable, fall back to DefiLlama or web search for price estimates.
 
 ### Step 6: Generate Deep Link
 
-Construct the Ring swap URL:
+Construct the Uniswap swap URL:
 
 ```text
-https://app.ring.org/swap?chain={chain}&inputCurrency={input}&outputCurrency={output}&value={amount}&field=INPUT
+https://app.uniswap.org/swap?chain={chain}&inputCurrency={input}&outputCurrency={output}&value={amount}&field=INPUT
 ```
 
 **URL Parameters:**
@@ -366,28 +368,28 @@ Format the response with:
 ### Notes
 
 - Final amount depends on current market price
-- Default slippage is 0.5% - adjust in Ring if needed
-- Review all details in Ring before confirming
+- Default slippage is 0.5% - adjust in Uniswap if needed
+- Review all details in Uniswap before confirming
 
-Opening Ring in your browser...
+Opening Uniswap in your browser...
 ```
 
 **After displaying the summary, open the URL in the browser:**
 
 ```bash
 # Linux
-xdg-open "https://app.ring.org/swap?chain=base&inputCurrency=NATIVE&outputCurrency=0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913&value=1&field=INPUT"
+xdg-open "https://app.uniswap.org/swap?chain=base&inputCurrency=NATIVE&outputCurrency=0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913&value=1&field=INPUT"
 
 # macOS
-open "https://app.ring.org/swap?..."
+open "https://app.uniswap.org/swap?..."
 ```
 
 **Environment limitations:** Browser opening may fail in remote SSH, containerized, or headless environments. If `xdg-open`/`open` fails, display the full URL prominently so users can copy and paste it manually:
 
 ```markdown
-**[Click here to open in Ring](https://app.ring.org/swap?...)**
+**[Click here to open in Uniswap](https://app.uniswap.org/swap?...)**
 
-Or copy this URL: `https://app.ring.org/swap?...`
+Or copy this URL: `https://app.uniswap.org/swap?...`
 ```
 
 Always present the summary and URL so users can review and execute.
@@ -396,7 +398,7 @@ Always present the summary and URL so users can review and execute.
 
 ### Slippage
 
-The deep link uses Ring's default slippage (0.5%). For volatile tokens or large trades, advise users to adjust slippage in the interface.
+The deep link uses Uniswap's default slippage (0.5%). For volatile tokens or large trades, advise users to adjust slippage in the interface.
 
 ### Gas Estimation
 
@@ -412,7 +414,7 @@ For large trades, warn users about potential price impact. Suggest splitting int
 
 ## Supported Chains
 
-All chains supported by the Ring interface:
+All chains supported by the Uniswap interface:
 
 - Ethereum Mainnet (`ethereum`)
 - Base (`base`)

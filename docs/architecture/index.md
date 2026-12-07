@@ -5,7 +5,7 @@ order: 1
 
 # Architecture Overview
 
-Ring AI is built as an Nx monorepo designed for modularity, extensibility, and agent-agnostic operation.
+Uniswap AI is built as an Nx monorepo designed for modularity, extensibility, and agent-agnostic operation.
 
 ## Design Principles
 
@@ -37,42 +37,57 @@ All packages use [Nx](https://nx.dev) for:
 ## High-Level Structure
 
 ```text
-ring-ai/
+uniswap-ai/
 ├── packages/
-│   └── plugins/              # Claude Code plugins
-│       ├── ring-wallet/      # Ring Wallet DApp integration
-│       ├── ring-trading/     # Swap integration
-│       └── ring-driver/      # Swap & liquidity deep link planning
-├── evals/                    # AI tool evaluations
-├── docs/                     # This documentation
-└── .github/                  # CI/CD workflows
+│   └── plugins/                         # Claude Code plugins
+│       ├── uniswap-hooks/               # v4 hook development
+│       ├── uniswap-cca/                 # CCA auction configuration & deployment
+│       ├── uniswap-trading/             # Swap integration
+│       ├── uniswap-viem/                # EVM blockchain integration (viem/wagmi)
+│       ├── uniswap-driver/              # Swap & liquidity deep link planning
+│       ├── uniswap-trading-tools/       # Automated trading tools (DCA, index, copy-trade)
+│       └── uniswap-permissioned-pools/  # v4 Permissioned Pools issuer reference
+├── evals/                               # AI tool evaluations
+├── docs/                                # This documentation
+└── .github/                             # CI/CD workflows
 ```
 
 ## Package Relationships
 
 ```text
 ┌───────────────────────────────────────────────────────┐
-│                    Claude Code                         │
-│                    (Runtime)                           │
+│                      Claude Code                      │
+│                       (Runtime)                       │
 └───────────────────────────────────────────────────────┘
-                          │
-                          ▼
+                            │
+                            ▼
 ┌───────────────────────────────────────────────────────┐
-│                     Plugins                            │
-│  ┌───────────────┐ ┌─────────────────┐ ┌───────────────┐ │
-│  │ ring-wallet   │ │ring-trading     │ │ring-driver    │ │
-│  │ (1 skill)     │ │ (2 skills +     │ │ (2 skills)    │ │
-│  │               │ │  1 agent)       │ │               │ │
-│  └───────────────┘ └─────────────────┘ └───────────────┘ │
-└───────────────────────────────────────────────────────┘
-                          │
-                          ▼
-┌───────────────────────────────────────────────────────┐
-│                      Evals                             │
+│                        Plugins                        │
+│  ┌───────────────────────┐ ┌───────────────────────┐  │
+│  │ uniswap-hooks         │ │ uniswap-cca           │  │
+│  │ (2 skills)            │ │ (2 skills + MCP)      │  │
+│  └───────────────────────┘ └───────────────────────┘  │
+│  ┌───────────────────────┐ ┌───────────────────────┐  │
+│  │ uniswap-viem          │ │ uniswap-trading       │  │
+│  │ (1 skill + 1 agent)   │ │ (1 skill + 1 agent)   │  │
+│  └───────────────────────┘ └───────────────────────┘  │
+│  ┌───────────────────────┐ ┌───────────────────────┐  │
+│  │ uniswap-driver        │ │ uniswap-trading-tools │  │
+│  │ (2 skills)            │ │ (3 skills)            │  │
+│  └───────────────────────┘ └───────────────────────┘  │
 │  ┌─────────────────────────────────────────────────┐  │
-│  │   Promptfoo-based evaluation framework           │  │
-│  │   One suite per skill                             │  │
-│  │   Measures: accuracy, safety, completeness       │  │
+│  │ uniswap-permissioned-pools                      │  │
+│  │ (1 skill)                                       │  │
+│  └─────────────────────────────────────────────────┘  │
+└───────────────────────────────────────────────────────┘
+                            │
+                            ▼
+┌───────────────────────────────────────────────────────┐
+│                         Evals                         │
+│  ┌─────────────────────────────────────────────────┐  │
+│  │   Promptfoo-based evaluation framework          │  │
+│  │   One suite per skill                           │  │
+│  │   Measures: accuracy, safety, completeness      │  │
 │  └─────────────────────────────────────────────────┘  │
 └───────────────────────────────────────────────────────┘
 ```

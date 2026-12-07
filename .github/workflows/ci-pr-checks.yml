@@ -23,10 +23,10 @@ jobs:
       # Skip CI for release/sync/action-update PRs, but NOT for dependency updates (which need testing)
       should_skip_ci: ${{ steps.check.outputs.is_automated == 'true' && steps.check.outputs.category != 'deps' }}
     steps:
-      - uses: bullfrogsec/bullfrog@1831f79cce8ad602eef14d2163873f27081ebfb3 # v0.8.4
+      - uses: bullfrogsec/bullfrog@7dee337d4575320b6d8cbe9a56d48d2fb765963a # v0.11.1
 
       - name: Checkout repository (for composite action)
-        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           sparse-checkout: .github/actions
           sparse-checkout-cone-mode: false
@@ -53,81 +53,104 @@ jobs:
       NX_HEAD: HEAD
 
     steps:
-      - uses: bullfrogsec/bullfrog@1831f79cce8ad602eef14d2163873f27081ebfb3 # v0.8.4
+      - uses: bullfrogsec/bullfrog@7dee337d4575320b6d8cbe9a56d48d2fb765963a # v0.11.1
+
+      # Setup tools BEFORE checking out PR code so attacker-supplied configs
+      # (.npmrc, bunfig.toml) in the PR cannot influence tool installation.
+      - name: Setup Node.js
+        uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version: ${{ vars.NODE_VERSION || '22' }}
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: ${{ vars.BUN_VERSION || '1.4.4' }}
 
       - name: Checkout repository
-        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Setup Node.js
-        uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
-        with:
-          node-version: ${{ vars.NODE_VERSION || '22' }}
-          cache: 'npm'
-
-      - name: Install npm
-        env:
-          NPM_VERSION: ${{ vars.NPM_VERSION || '11.7.0' }}
-        # nosemgrep: ring.npm-package-in-action-not-pinned-to-commit-sha -- npm CLI from npm registry, not a git-hosted action
-        run: npm install -g "npm@$NPM_VERSION"
-
-      - name: Verify package-lock.json
+      - name: Install dependencies (verifies bun.lock is in sync)
+        # --frozen-lockfile fails the install if the lockfile would need to
+        # change to satisfy package.json — equivalent to the npm package-lock
+        # drift check. minimumReleaseAge (bunfig.toml) blocks freshly-published
+        # malicious package versions. --ignore-scripts blocks lifecycle-script
+        # RCE from a PR-controlled root or workspace package.json
+        # `preinstall`/`postinstall`/`prepare` hook (Shai-Hulud / s1ngularity-
+        # class). Bun's default model already requires explicit
+        # `trustedDependencies` for transitive deps, so this flag mainly
+        # protects against scripts in PR-modified workspace package.json files.
         run: |
-          echo "Checking if package-lock.json is up to date..."
-          npm install --package-lock-only
-          if ! git diff --exit-code package-lock.json; then
-            echo "❌ package-lock.json is out of sync!"
-            echo "Please run 'npm install' and commit the updated package-lock.json"
+          echo "Installing dependencies with frozen lockfile..."
+          if ! bun install --frozen-lockfile --ignore-scripts; then
+            echo "❌ bun.lock is out of sync with package.json"
+            echo "Run 'bun install' locally and commit the updated bun.lock"
             exit 1
           fi
-          echo "✅ package-lock.json is up to date"
+          echo "✅ Dependencies installed; bun.lock in sync"
 
-      - name: Clean install dependencies
-        run: |
-          echo "Running npm ci to validate clean installation..."
-          npm ci --prefer-offline --no-audit
-          echo "✅ npm ci completed successfully"
-
-      # Pin nx via --package to prevent local bin shadowing from malicious PRs.
-      # Update the version here when upgrading nx in package.json.
+      # Pin nx via --package=nx@<version> to defeat local-bin shadowing from
+      # malicious PRs. A PR-supplied workspace package can legitimately
+      # ship `bin: { nx: ... }` that wins resolution in node_modules/.bin
+      # even with --frozen-lockfile (same primitive as Cantina finding
+      # #584 — npx tsx bin hijack). The `bunx --package=nx@X nx ...` form
+      # forces a registry fetch of the pinned version and bypasses
+      # node_modules/.bin. Update the version here when upgrading nx in
+      # package.json.
       - name: Build changed packages
         run: |
           echo "Building changed packages..."
-          npx --package=nx@22.0.2 -- nx affected --target=build --verbose
+          bunx --package=nx@22.0.2 nx affected --target=build --verbose
           echo "✅ Build(s) completed successfully"
 
       - name: Run linting
         run: |
           echo "Running linters..."
-          npx --package=nx@22.0.2 -- nx affected --target=lint --verbose
+          bunx --package=nx@22.0.2 nx affected --target=lint --verbose
           echo "✅ Linting passed"
 
       - name: Check formatting
         run: |
           echo "Checking code formatting..."
-          npx --package=nx@22.0.2 -- nx format:check --base=$NX_BASE --head=$NX_HEAD
+          bunx --package=nx@22.0.2 nx format:check --base=$NX_BASE --head=$NX_HEAD
           echo "✅ Formatting check passed"
 
       - name: Install Vale
+        # Keep this pin equal to the version developers run locally. Vale's
+        # bundled dictionary drifts between minors, so a gap makes a clean
+        # `bun run docs:lint` stop predicting a clean CI run.
+        env:
+          VALE_VERSION: 3.14.2
+          VALE_SHA256: 469cf88ec58a374dca14b2564c4391d2c9a1c632210aa0b642758b794082e05f
         run: |
-          echo "Installing Vale..."
-          wget https://github.com/errata-ai/vale/releases/download/v3.0.7/vale_3.0.7_Linux_64-bit.tar.gz
-          tar -xvzf vale_3.0.7_Linux_64-bit.tar.gz
-          sudo mv vale /usr/local/bin/
+          echo "Installing Vale $VALE_VERSION..."
+          # Unpack in RUNNER_TEMP and take only the binary. The tarball also
+          # ships LICENSE and README.md with no directory prefix, which would
+          # overwrite the repo's own copies in the checkout.
+          TARBALL="$RUNNER_TEMP/vale_${VALE_VERSION}_Linux_64-bit.tar.gz"
+          wget -q -O "$TARBALL" "https://github.com/errata-ai/vale/releases/download/v${VALE_VERSION}/vale_${VALE_VERSION}_Linux_64-bit.tar.gz"
+          echo "$VALE_SHA256  $TARBALL" | sha256sum --check --strict
+          tar -xzf "$TARBALL" -C "$RUNNER_TEMP" vale
+          sudo mv "$RUNNER_TEMP/vale" /usr/local/bin/
           vale --version
 
       - name: Lint documentation prose (Vale)
-        continue-on-error: true
+        # Deliberately blocking. This was `continue-on-error: true` while a
+        # misplaced vocabulary made Vale exit before reading any file, so it
+        # passed for its whole life. Accept an unknown term by adding it to
+        # .github/vale/styles/config/vocabularies/Uniswap/accept.txt.
         run: |
           echo "Checking documentation prose quality..."
-          vale docs/ || echo "::warning::Vale found documentation issues - see output above"
+          vale docs/
+          echo "✅ Documentation prose check passed"
 
       - name: Run tests
         run: |
           echo "Running tests..."
-          npx --package=nx@22.0.2 -- nx affected --target=test --parallel=3 --coverage --verbose
+          bunx --package=nx@22.0.2 nx affected --target=test --parallel=3 --coverage --verbose
           echo "✅ Tests passed"
 
   validate-plugins:
@@ -140,15 +163,15 @@ jobs:
       contents: read
 
     steps:
-      - uses: bullfrogsec/bullfrog@1831f79cce8ad602eef14d2163873f27081ebfb3 # v0.8.4
+      - uses: bullfrogsec/bullfrog@7dee337d4575320b6d8cbe9a56d48d2fb765963a # v0.11.1
 
       - name: Checkout repository
-        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
+        uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
         with:
           node-version: ${{ vars.NODE_VERSION || '22' }}
 
@@ -167,15 +190,15 @@ jobs:
       contents: read
 
     steps:
-      - uses: bullfrogsec/bullfrog@1831f79cce8ad602eef14d2163873f27081ebfb3 # v0.8.4
+      - uses: bullfrogsec/bullfrog@7dee337d4575320b6d8cbe9a56d48d2fb765963a # v0.11.1
 
       - name: Checkout repository
-        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
+        uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
         with:
           node-version: ${{ vars.NODE_VERSION || '22' }}
 
@@ -191,15 +214,15 @@ jobs:
       contents: read
 
     steps:
-      - uses: bullfrogsec/bullfrog@1831f79cce8ad602eef14d2163873f27081ebfb3 # v0.8.4
+      - uses: bullfrogsec/bullfrog@7dee337d4575320b6d8cbe9a56d48d2fb765963a # v0.11.1
 
       - name: Checkout repository
-        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
+        uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
         with:
           node-version: ${{ vars.NODE_VERSION || '22' }}
 
@@ -215,10 +238,10 @@ jobs:
       contents: read
 
     steps:
-      - uses: bullfrogsec/bullfrog@1831f79cce8ad602eef14d2163873f27081ebfb3 # v0.8.4
+      - uses: bullfrogsec/bullfrog@7dee337d4575320b6d8cbe9a56d48d2fb765963a # v0.11.1
 
       - name: Checkout repository
-        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -237,7 +260,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions: {}
     steps:
-      - uses: bullfrogsec/bullfrog@1831f79cce8ad602eef14d2163873f27081ebfb3 # v0.8.4
+      - uses: bullfrogsec/bullfrog@7dee337d4575320b6d8cbe9a56d48d2fb765963a # v0.11.1
 
       - name: Report skipped status
         env:
