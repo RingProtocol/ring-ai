@@ -33,5 +33,5 @@ Show the snapshot block, factory, underlying, wrapper, sender, recipient, token 
 ## Contract references
 
 - [Official chain deployment registry](https://github.com/RingProtocol/docs/blob/c1d9dbf0843cf1750e2b313f77db9291b8ca3bb5/docs/contracts/v2/deployments.md)
-- [MegaETH verified wrapper source](https://github.com/Few-Protocol/deploy-v2/blob/7eaf35fd46fbabc24cd30207e58aac5d1e44e476/verification/megaeth/standard-json/FewWrappedToken.json)
-- [Chain-specific wrapper ABI selection in the Ring SDK](https://github.com/Few-Protocol/ring-sdks/blob/902db0dad9d4fb797907f73b7d8be3c467354485/sdks/few-v2-sdk/src/fewToken.ts)
+- [FewToken wrapping behavior and integration rules](https://docs.ring.exchange/contracts/v2/fewtoken/integrating)
+- [Chain-specific wrapper ABI selection in the Ring SDK](https://github.com/RingProtocol/sdks/blob/main/sdks/v2-sdk/src/fewToken.ts)
